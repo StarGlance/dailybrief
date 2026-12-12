@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "bvid": "BV1xx411c7mD",
+      "title": "我们花了一个月，做了一台能飞的相机",
+      "author": "示例UP主",
+      "pubdate": "2026-12-02T01:20:00+00:00",
+      "desc": "这是一次完整的制作记录，从结构设计到第一次试飞。",
+      "url": "https://www.bilibili.com/video/BV1xx411c7mD"
+    },
+    {
+      "bvid": "BV1yy411c7mE",
+      "title": "把工作室的灯全部换掉之后",
+      "author": "示例UP主",
+      "pubdate": "2026-12-01T09:00:00+00:00",
+      "desc": "一次看起来很简单、实际很麻烦的改造。",
+      "url": "https://www.bilibili.com/video/BV1yy411c7mE"
+    },
+    {
+      "bvid": "BV1zz411c7mF",
+      "title": "一次拍摄事故之后，我们重做了整个流程",
+      "author": "示例UP主",
+      "pubdate": "2026-12-01T02:00:00+00:00",
+      "desc": "把出错的地方拆开看，才知道问题不在设备。",
+      "url": "https://www.bilibili.com/video/BV1zz411c7mF"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tag matches VERSION
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          version = Path("VERSION").read_text(encoding="utf-8").strip()
+          tag = os.environ["GITHUB_REF_NAME"]
+          expected = tag[1:] if tag[:1] in ("v", "V") else tag
+          if expected != version:
+              raise SystemExit("tag %s != VERSION %s" % (tag, version))
+          print("tag ok:", tag)
+          PY
+      - name: Compile
+        run: python -m compileall -q scripts tests tools
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Build zip
+        run: python tools/pack.py "dist/news-summary-${GITHUB_REF_NAME}.zip"
+      - name: Verify release
+        run: |
+          python tools/verify_release.py \
+            --tag "${GITHUB_REF_NAME}" \
+            --root . \
+            --zip "dist/news-summary-${GITHUB_REF_NAME}.zip"
+      - name: Unpack into a clean directory
+        run: |
+          rm -rf "${RUNNER_TEMP}/release"
+          mkdir -p "${RUNNER_TEMP}/release"
+          unzip -q "dist/news-summary-${GITHUB_REF_NAME}.zip" -d "${RUNNER_TEMP}/release"
+      - name: Test the unpacked package
+        working-directory: ${{ runner.temp }}/release/news-summary
+        run: |
+          python -m compileall -q scripts tests
+          python -m unittest discover -s tests
+          python scripts/cli.py --version
+          python scripts/cli.py --workspace "${RUNNER_TEMP}/ws" doctor check --fix --release --json
+      - name: Checksum
+        run: cd dist && sha256sum *.zip > SHA256SUMS
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS
+          generate_release_notes: true

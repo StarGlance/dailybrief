@@ -1,0 +1,7 @@
+interface:
+  display_name: "信息总结"
+  short_description: "日报、B 站封面、关注提醒、筛选内容与 7 天回看，生成单文件 HTML"
+  default_prompt: "使用 $news-summary 打开信息总结菜单（读取 references/menu.md，逐项原样输出，每项之间保留空行，然后停住等待选择）"
+
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>示例 RSS</title>
+    <link>https://example.com/feed</link>
+    <description>用于测试的 RSS</description>
+    <item>
+      <title>一篇关于离线阅读的文章</title>
+      <link>https://example.com/posts/offline-reading</link>
+      <author>示例作者</author>
+      <pubDate>Wed, 02 Dec 2026 03:00:00 GMT</pubDate>
+      <description>把内容做成一个文件，断网也能看。</description>
+    </item>
+    <item>
+      <title>另一篇关于信息整理的文章</title>
+      <link>https://example.com/posts/info-diet</link>
+      <author>示例作者</author>
+      <pubDate>Tue, 01 Dec 2026 08:00:00 GMT</pubDate>
+      <description>少看一点，但看得清楚一点。</description>
+    </item>
+  </channel>
+</rss>

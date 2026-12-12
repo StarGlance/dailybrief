@@ -1,0 +1,162 @@
+{
+  "name": "news-summary",
+  "display_name": "信息总结",
+  "version": "6.3.0",
+  "license": "MIT",
+  "author": "StarGlance",
+  "python": ">=3.8",
+  "generated_at": "2026-12-12",
+  "file_count": 30,
+  "files": [
+    {
+      "path": "agents/doubao.yaml",
+      "sha256": "9ef8279a25cd5e297e36d5d1ca1870a2ce0892c54f659121f935a75820ff393b",
+      "bytes": 369
+    },
+    {
+      "path": "agents/openai.yaml",
+      "sha256": "9ef8279a25cd5e297e36d5d1ca1870a2ce0892c54f659121f935a75820ff393b",
+      "bytes": 369
+    },
+    {
+      "path": "assets/defaults.json",
+      "sha256": "43f17f98f345270cc05c42dbdeb58b080d331dc260c03307969c3c46a3a9ed54",
+      "bytes": 638
+    },
+    {
+      "path": "assets/schema/contracts.schema.json",
+      "sha256": "915aa6726ccf3e7254f6d6806678223a0b34ca314bcb92bcfffba290662e8f42",
+      "bytes": 6611
+    },
+    {
+      "path": "assets/schema/settings.schema.json",
+      "sha256": "511eb7dffca000355ab8eb5c11b9be486be704a13007ac5b06bc5aea21ab7935",
+      "bytes": 2882
+    },
+    {
+      "path": "assets/template.html",
+      "sha256": "e566034a1b6de57c573f4f3cc6c4cd1e521ef8a7ce3be3655cdf4a50eb8eb196",
+      "bytes": 9516
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "335e2cb601ea5390003a8920e76557eb0fab5c08ba7e28489560b86a841356b1",
+      "bytes": 1067
+    },
+    {
+      "path": "references/maintain.md",
+      "sha256": "a394591a10c5e511784c6b06edbccb4615f57850e81dd0eb7d62fc109a58ca7a",
+      "bytes": 11917
+    },
+    {
+      "path": "references/manual.md",
+      "sha256": "b0e453f432e3b53daea7023d9aafe97192b0541202d048e36c386384344bb576",
+      "bytes": 11194
+    },
+    {
+      "path": "references/menu.md",
+      "sha256": "d4a8e3c48c0ed35f0e338186074da2f1fa449a78c79992d8d77a6a8321b83f8d",
+      "bytes": 658
+    },
+    {
+      "path": "scripts/cli.py",
+      "sha256": "0e78b7347502ed77ad7c80cbf615fe909bc0229f2641e86aecabedbaa89b08d4",
+      "bytes": 37608
+    },
+    {
+      "path": "scripts/compose.py",
+      "sha256": "0b54608b199fb83d3d2ec5e559c2ccc7afd51e41fa8544002b63ca20e5b51a45",
+      "bytes": 11684
+    },
+    {
+      "path": "scripts/config.py",
+      "sha256": "ee435896a137a8c145e7894b47d71613bdf4c0785e7e572fa2fc9d4a2c5c4360",
+      "bytes": 21676
+    },
+    {
+      "path": "scripts/contracts.py",
+      "sha256": "2bf00ae24012052fe716378769663cd8dad46e71d0fdcf57bda51b615df3dc88",
+      "bytes": 5145
+    },
+    {
+      "path": "scripts/deliver.py",
+      "sha256": "aa08364857712ed440559c76803f01341785a77018d6963577b820fe0e315ef3",
+      "bytes": 3002
+    },
+    {
+      "path": "scripts/doctor.py",
+      "sha256": "0fc6f4a79d6926d5fea55117dda68eb2ecd3506a3c02f93a656c0ecbf8ce7c50",
+      "bytes": 16427
+    },
+    {
+      "path": "scripts/entry.py",
+      "sha256": "da46b3c4f0aeeba9aa70bdeb3e61f7a5baaf87a62d4aef830e09eab8716fa46d",
+      "bytes": 6506
+    },
+    {
+      "path": "scripts/fetch.py",
+      "sha256": "d9fbe5c667032c747d45b6f09f5dda04d8025c50eb3dcb0242ce4612b494fd03",
+      "bytes": 19396
+    },
+    {
+      "path": "scripts/images.py",
+      "sha256": "b32d24950042e41f571ba576d485da1a52f5403f5df83baf9ee29c0e5706e356",
+      "bytes": 8335
+    },
+    {
+      "path": "scripts/models.py",
+      "sha256": "355b10a8b3b847729ed922694ed996576aa5d2213a4bb528c63bb2e4e2b19389",
+      "bytes": 12730
+    },
+    {
+      "path": "scripts/paths.py",
+      "sha256": "54b30c7cc4acdb1ee5b77946147b52a7f18f220b69762c1a66949ffae0d67f94",
+      "bytes": 8494
+    },
+    {
+      "path": "scripts/render.py",
+      "sha256": "0e0dd85760655bae0abf3c119f749ee0ea1ce672cfa0ac6136102a2ad62e1634",
+      "bytes": 6367
+    },
+    {
+      "path": "scripts/safe_http.py",
+      "sha256": "eb862dda208e84b13cab8f0704f92aedad773b5882cbb503fe720719c2190ab1",
+      "bytes": 10350
+    },
+    {
+      "path": "scripts/sources/__init__.py",
+      "sha256": "5b8e538ae71c4a06cdddbaee8af29acbe1814f45bd7831d8388f6fc54732c7f3",
+      "bytes": 441
+    },
+    {
+      "path": "scripts/sources/bilibili.py",
+      "sha256": "73bcdbed7cb7a2c39c8e472f12f9b90758dde8c9650d25b3abf4f8efcd9489ba",
+      "bytes": 3528
+    },
+    {
+      "path": "scripts/sources/douyin_hot.py",
+      "sha256": "15621482ce1811e68fa458da67469d7b58c5ed2722b88cfd0e76d20b1fe6e809",
+      "bytes": 1945
+    },
+    {
+      "path": "scripts/sources/rss.py",
+      "sha256": "f1b2b64fdf4752fec41b4ea16b63b3f9a779d8971d7a0cc68db7ddeaf6e122a9",
+      "bytes": 5418
+    },
+    {
+      "path": "scripts/store.py",
+      "sha256": "44fb3c176952046291335ef476dc9f0791314aa03e3be07510010fa19dbd98ae",
+      "bytes": 30430
+    },
+    {
+      "path": "SKILL.md",
+      "sha256": "a7d19e49f639d71447018b61342d1f836fa26b357ec2ce158db5b74272a47849",
+      "bytes": 4024
+    },
+    {
+      "path": "VERSION",
+      "sha256": "ec0443d014db40bc78b94d677de7208a943acdc56b361c36793794feafd7066d",
+      "bytes": 7
+    }
+  ]
+}

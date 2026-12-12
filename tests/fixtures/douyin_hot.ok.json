@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "word": "今天的热榜第一条",
+      "hot_value": 9823000,
+      "sentence_id": "hot-001",
+      "url": "https://www.douyin.com/hot/hot-001"
+    },
+    {
+      "word": "热榜第二条：科技新品发布",
+      "hot_value": 8120000,
+      "sentence_id": "hot-002",
+      "url": "https://www.douyin.com/hot/hot-002"
+    },
+    {
+      "word": "热榜第三条：城市降温",
+      "hot_value": 7600000,
+      "sentence_id": "hot-003",
+      "url": "https://www.douyin.com/hot/hot-003"
+    },
+    {
+      "word": "热榜第四条：电影定档",
+      "hot_value": 6500000,
+      "sentence_id": "hot-004",
+      "url": "https://www.douyin.com/hot/hot-004"
+    },
+    {
+      "word": "热榜第五条：高校期末周",
+      "hot_value": 5900000,
+      "sentence_id": "hot-005",
+      "url": "https://www.douyin.com/hot/hot-005"
+    }
+  ]
+}

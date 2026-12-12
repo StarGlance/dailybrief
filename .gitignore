@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.zip
+.news-summary/
+设置.json
+result/*
+!result/.gitkeep
+.DS_Store
+Thumbs.db

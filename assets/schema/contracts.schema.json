@@ -1,0 +1,302 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "news-summary runtime contracts",
+  "$defs": {
+    "Item": {
+      "type": "object",
+      "required": [
+        "id",
+        "source",
+        "title",
+        "published_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source": {
+          "enum": [
+            "douyin_hot",
+            "bilibili",
+            "rss"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 161
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "native_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "owner_id": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "published_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 241
+        },
+        "cover": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "zone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "fetched_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "is_new": {
+          "type": "boolean"
+        }
+      }
+    },
+    "SourceResult": {
+      "type": "object",
+      "required": [
+        "source",
+        "ok",
+        "items",
+        "checked_at",
+        "degraded",
+        "mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 3000,
+          "items": {
+            "$ref": "#/$defs/Item"
+          }
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "checked_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "mode": {
+          "enum": [
+            "live",
+            "cache",
+            "stale-cache",
+            "inbox",
+            "fixture",
+            "offline",
+            "unknown",
+            "revalidated",
+            "not-configured",
+            "mixed"
+          ]
+        },
+        "fetched_at": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "live": {"type": "integer", "minimum": 0},
+            "cache": {"type": "integer", "minimum": 0},
+            "stale-cache": {"type": "integer", "minimum": 0},
+            "inbox": {"type": "integer", "minimum": 0},
+            "fixture": {"type": "integer", "minimum": 0},
+            "offline": {"type": "integer", "minimum": 0},
+            "revalidated": {"type": "integer", "minimum": 0},
+            "not-configured": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
+    "Section": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/Item"
+          }
+        }
+      }
+    },
+    "ViewModel": {
+      "type": "object",
+      "required": [
+        "title",
+        "subtitle",
+        "date",
+        "sections",
+        "notice",
+        "footer",
+        "meta"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "sections": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "$ref": "#/$defs/Section"
+          }
+        },
+        "notice": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "footer": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "meta": {
+          "type": "object"
+        },
+        "statuses": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "required": ["level", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "level": {"enum": ["info", "warn", "error"]},
+              "text": {"type": "string", "maxLength": 300}
+            }
+          }
+        }
+      }
+    },
+    "ReportSpec": {
+      "type": "object",
+      "required": [
+        "kind",
+        "layout",
+        "days"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "daily",
+            "search",
+            "archive"
+          ]
+        },
+        "layout": {
+          "enum": [
+            "standard",
+            "magazine",
+            "list"
+          ]
+        },
+        "people": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "zones": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "fixtures": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    }
+  }
+}

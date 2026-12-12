@@ -1,0 +1,37 @@
+{
+  "appearance": {
+    "theme": "dark",
+    "accent": "#5aa9ff",
+    "font": "system",
+    "columns": 2,
+    "images": true,
+    "image_size": "large"
+  },
+  "content": {
+    "hot_limit": 10,
+    "per_person": 2,
+    "entry_days": 7,
+    "retention_days": 180,
+    "archive_days": 90,
+    "size_tier": "standard",
+    "title": "信息总结",
+    "footer": "",
+    "layout": "standard"
+  },
+  "schedule": {
+    "time": "08:00",
+    "enabled": true
+  },
+  "security": {
+    "allow_insecure_http": false
+  },
+  "sources": {
+    "douyin_hot": true,
+    "bilibili": true,
+    "rss": true
+  },
+  "zones": [
+    "关注"
+  ],
+  "people": []
+}
