@@ -1,10 +1,34 @@
 # 信息总结 · news-summary
 
+![tests](https://github.com/StarGlance/news-summary/actions/workflows/test.yml/badge.svg)
+
 > 把抖音热榜、B 站关注 UP 和 RSS 抓成一份**单文件 HTML 日报**：手机点开即看、断网可看、可直接转发。
+
+最初是给自己做日报用的，现在开源出来给大家试。
 
 **Status: stable (6.3.x)** · semver；6.x 内不破坏既有 CLI 参数，行为变化见 CHANGELOG。一个 Agent Skill，零第三方依赖，只用 Python 3.8+ 标准库。
 
-## 快速开始
+## 我觉得还不错的几点
+
+- **一句话就能跑**：固定 STOP 协议加固定菜单，连 0.8B 级别的本地小模型都能跟着跑完，不用强模型兜底。
+- **不挑宿主**：豆包、Codex、Claude Code、DeepSeek Harness、Workbuddy 都能用；仓库里附了豆包和 OpenAI 兼容宿主的预设（`agents/`）。
+- **手机也能用**：豆包手机版开云电脑工作模式，在手机里触发，云端那台执行，手机上只管看结果。
+- **全平台、零依赖**：Windows / macOS / Linux 都过 CI，Python 3.8+ 只用标准库。
+- **自带安全边界**：唯一网络出口只放行 HTTPS 公网地址，拒绝内网、回环和云元数据地址；不登录、不存 Cookie；产出的 HTML 无 JS。
+- **原生支持 B 站和抖音**，RSS 可以填任意订阅源。
+
+## 怎么用
+
+不用下载、不用解压、不用敲命令。把下面这两行复制给你的 AI 助手就行：
+
+> 帮我装这个技能，然后做今天的日报：
+> https://github.com/StarGlance/news-summary
+
+剩下的它自己来：自己下载、自己读说明、自己跑。中途会列一个 1–8 的菜单，你回一个数字，第一次选 `1`。日报生成在 `result/信息总结.html`。
+
+### 手动运行
+
+也可以用命令行直接跑（`--workspace` 指定工作区，首次会输出菜单）：
 
 ```bash
 unzip news-summary-v6.3.0.zip
@@ -13,6 +37,12 @@ python3 news-summary/scripts/cli.py --workspace ~/news run   # 首次输出菜�
 ```
 
 产物默认写 `news-summary/result/信息总结.html`；`--out <dir>` 或环境变量 `NEWS_SUMMARY_OUTPUT` 可改。
+
+### 三点说明
+
+- 需要 Python 3.8+，助手会自己检查；真装不上再手动装一次。
+- 纯手机本地不跑 Python；豆包手机版的云电脑模式下由云端执行，可以生成。
+- B 站和抖音用的是非公开接口，可能因上游风控临时失败，失败会如实标注，不会伪造。
 
 ## 能做什么
 
@@ -39,7 +69,7 @@ python3 news-summary/scripts/cli.py --workspace ~/news run   # 首次输出菜�
 - 关注上限 100；单次最多抓 30，超出本次不抓、也不自动顺延。
 - B站关注必须给 UID 或空间链接，只填名称被拒。
 - 同名关注按身份（UID/订阅URL）隔离；6.2.2 及更早写入的旧条目没有身份，删除/移动时若同名关注仍在，旧条目会保留到保留期结束（命令会明说）。
-- 手机只读不跑 Python；iOS 不生成；无 JS（为断网/单文件的取舍）。
+- 手机只读不跑 Python；iOS 不生成；无 JS（为断网/单文件的取舍）。豆包手机版需开云电脑模式，由云端那台执行。
 - `result/` 是单一交付根，多工作区共享入口；多工作区用 `--out` 隔离。
 - 6.2.0 及更早条目无原生 ID，靠 URL 收养；URL 也变时可能重复一次。
 - Windows `schtasks` 示例未在真实 cmd.exe 验证，按需调引号。
@@ -63,4 +93,30 @@ python3 -m unittest discover -s tests -v
 
 ## English
 
-An agent skill: Douyin hot search + Bilibili + RSS → one offline HTML daily brief. Python 3.8+ stdlib, no JS.
+An agent skill: Douyin hot list + Bilibili follows + RSS → one offline HTML daily brief. Python 3.8+ standard library, no third-party dependencies, no JavaScript in the output.
+
+**Why it might be worth a try**
+
+- **One line to run** — a strict STOP protocol and a fixed menu keep even a 0.8B local model on track.
+- **Host-agnostic** — works with Doubao, Codex, Claude Code, DeepSeek Harness and Workbuddy; presets for Doubao and OpenAI-compatible hosts are bundled.
+- **Works from your phone** — Doubao mobile in Cloud PC mode: the phone triggers it, the cloud machine does the work.
+- **Cross-platform, zero dependencies** — Windows, macOS and Linux, all covered in CI; Python 3.8+ standard library only.
+- **Safety by design** — one HTTPS-only network exit, no private addresses; no login, no cookies; the output has no JS.
+- **Native Bilibili and Douyin**, plus RSS/Atom for any feed you follow.
+
+**How to use it**
+
+No download, no unzip, no commands. Just send these two lines to your agent:
+
+> Install this skill and build today's brief:
+> https://github.com/StarGlance/news-summary
+
+It downloads the repo, reads the docs and runs the workflow. Reply with a number when the 1–8 menu appears (pick `1` the first time). The brief lands at `result/信息总结.html`.
+
+**Notes**
+
+- Python 3.8+ is required; the agent checks it, and you only install it manually if that fails.
+- Phone-local Python isn't supported — use the Cloud PC inside Doubao mobile.
+- Bilibili and Douyin use unofficial endpoints, so upstream rate limits can break a run. Failures are reported honestly rather than faked.
+
+See `references/manual.md` for commands and settings, and `SECURITY.md` for the security model.
