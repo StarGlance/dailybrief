@@ -1,221 +1,167 @@
 from __future__ import annotations
-
 import json
-import sys
-import tempfile
+import re
 import unittest
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT / "tests"))
-
-import support  # noqa: E402
-from support import run_cli  # noqa: E402
-from contracts import validate_instance  # noqa: E402
-from fetch import Fetcher  # noqa: E402
-from models import ReportSpec  # noqa: E402
-from sources import bilibili  # noqa: E402
-
-
-class EndToEndTests(unittest.TestCase):
-    def test_fixture_run_creates_html(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp) / "ws"
-            out_dir = Path(tmp) / "out"
-            fixtures = support.make_fixtures(Path(tmp) / "fixtures")
-            code, _, err = run_cli(["--workspace", str(workspace), "entry", "--mark-only"])
-            self.assertEqual(code, 0, err)
-            self.assertEqual(
-                run_cli(
-                    ["--workspace", str(workspace), "edit", "person", "add",
-                     "--platform", "bilibili", "--name", "示例UP主", "--uid", "1000001"]
-                )[0],
-                0,
-            )
-            self.assertEqual(
-                run_cli(
-                    ["--workspace", str(workspace), "edit", "person", "add",
-                     "--platform", "rss", "--name", "示例 RSS", "--url", "https://example.com/feed"]
-                )[0],
-                0,
-            )
-            code, _, err = run_cli(["--workspace", str(workspace), "entry", "--choose", "1"])
-            self.assertEqual(code, 0, err)
-            code, out, err = run_cli(
-                ["--workspace", str(workspace), "run", "--fixtures", str(fixtures),
-                 "--out", str(out_dir), "--json"]
-            )
-            self.assertEqual(code, 0, err)
-            data = json.loads(out)
-            self.assertTrue(data["generated"])
-            entry = out_dir / "信息总结.html"
-            self.assertTrue(entry.exists())
-            html = entry.read_text(encoding="utf-8")
-            self.assertIn("热榜第一条", html)
-            self.assertIn("示例UP主", html)
-            self.assertIn("一篇关于离线阅读的文章", html)
-            self.assertIn("badge-new", html)
-            self.assertLess(len(html.encode("utf-8")), 5 * 1024 * 1024)
-            self.assertTrue(any((out_dir / "归档").glob("信息总结-*.html")))
-
-    def test_second_run_marks_no_new_items(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp) / "ws"
-            out_dir = Path(tmp) / "out"
-            fixtures = support.make_fixtures(Path(tmp) / "fixtures")
-            run_cli(["--workspace", str(workspace), "entry", "--mark-only"])
-            run_cli(["--workspace", str(workspace), "entry", "--choose", "1"])
-            args = ["--workspace", str(workspace), "run", "--fixtures", str(fixtures),
-                    "--out", str(out_dir), "--json"]
-            first = json.loads(run_cli(args)[1])
-            second = json.loads(run_cli(args)[1])
-            self.assertGreater(first["report"]["meta"]["new"], 0)
-            self.assertEqual(second["report"]["meta"]["new"], 0)
-            self.assertTrue(second["delivery"]["manifest"]["archive_skipped"])
-
-    def test_source_result_contract_has_no_cursor_keys(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
-            spec = ReportSpec(fixtures=str(support.make_fixtures(Path(tmp) / "fixtures")))
-            config = {"people": [{"平台": "bilibili", "输入": "示例UP主", "id": "1000001", "分区": "关注"}]}
-            result = bilibili.fetch(spec, config, Fetcher(workspace, spec))
-            self.assertTrue(result.ok)
-            data = result.to_dict()
-            self.assertNotIn("cursor_keys", data)
-            self.assertEqual(validate_instance(data, "contracts.schema.json", "SourceResult"), [])
-
-    def test_archive_failure_does_not_block_entry(self):
-        import deliver
-        from unittest import mock
-
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp) / "ws"
-            out_dir = Path(tmp) / "out"
-            real = deliver.atomic_write_text
-
-            def flaky(path, text):
-                if "归档" in str(path):
-                    raise OSError("disk full")
-                return real(path, text)
-
-            with mock.patch.object(deliver, "atomic_write_text", flaky):
-                deliver.deliver_html(
-                    "<html>ok</html>",
-                    workspace,
-                    {"content": {"size_tier": "standard"}},
-                    "2026-12-02",
-                    out=str(out_dir),
-                )
-            self.assertTrue((out_dir / "信息总结.html").exists())
-
-    def test_failed_source_returns_not_ok(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
-            fixtures = workspace / "fixtures"
-            fixtures.mkdir()
-            (fixtures / "bilibili.ok.json").write_text(
-                json.dumps({"ok": False, "error": "HTTP 412"}), encoding="utf-8"
-            )
-            spec = ReportSpec(fixtures=str(fixtures))
-            config = {"people": [{"平台": "bilibili", "输入": "示例UP主", "id": "1000001", "分区": "关注"}]}
-            result = bilibili.fetch(spec, config, Fetcher(workspace, spec))
-            self.assertFalse(result.ok)
-            self.assertEqual(result.items, [])
-
-    def test_doctor_check(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
-            code, out, err = run_cli(["--workspace", str(workspace), "doctor", "--fix", "--json"])
-            self.assertEqual(code, 0, err)
-            data = json.loads(out)
-            self.assertTrue(data["ok"])
-
-    def test_large_page_is_rejected(self):
-        from deliver import DeliveryError, deliver_html
-
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(DeliveryError):
-                deliver_html(
-                    "x" * (5 * 1024 * 1024 + 1),
-                    Path(tmp) / "ws",
-                    {"content": {"size_tier": "hd"}},
-                    "2026-12-02",
-                    out=str(Path(tmp) / "out"),
-                )
-
-    def test_source_enable_disable_persists(self):
-        # Regression: v6.0.0 crashed here because args.enable was never defined.
-        # Also exercises --json at leaf-subcommand depth.
-        from config import load_config
-
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
-            code, _, err = run_cli(
-                ["--workspace", str(workspace), "edit", "source", "disable", "--name", "rss", "--json"]
-            )
-            self.assertEqual(code, 0, err)
-            self.assertFalse(load_config(workspace)[0]["sources"]["rss"])
-            code, _, err = run_cli(
-                ["--workspace", str(workspace), "edit", "source", "enable", "--name", "rss", "--json"]
-            )
-            self.assertEqual(code, 0, err)
-            self.assertTrue(load_config(workspace)[0]["sources"]["rss"])
-
-    def test_run_persists_owner_identity(self):
-        import sqlite3
-
-        from paths import db_path
-
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp) / "ws"
-            out_dir = Path(tmp) / "out"
-            fixtures = support.make_fixtures(Path(tmp) / "fixtures")
-            run_cli(["--workspace", str(workspace), "entry", "--mark-only"])
-            run_cli(["--workspace", str(workspace), "entry", "--choose", "1"])
-            run_cli(["--workspace", str(workspace), "edit", "person", "add", "--platform", "bilibili",
-                     "--name", "示例UP主", "--uid", "1000001"])
-            run_cli(["--workspace", str(workspace), "edit", "person", "add", "--platform", "rss",
-                     "--name", "示例 RSS", "--url", "https://example.com/feed"])
-            code, out, err = run_cli(
-                ["--workspace", str(workspace), "run", "--fixtures", str(fixtures),
-                 "--out", str(out_dir), "--json"]
-            )
-            self.assertEqual(code, 0, err)
-            connection = sqlite3.connect(str(db_path(workspace)))
-            try:
-                rows = connection.execute("SELECT source, owner_id FROM items").fetchall()
-            finally:
-                connection.close()
-            owners = {}
-            for source, owner in rows:
-                owners.setdefault(source, set()).add(owner)
-            self.assertEqual(owners["bilibili"], {"1000001"})
-            self.assertEqual(owners["rss"], {"https://example.com/feed"})
-
-    def test_removed_person_disappears_from_next_page(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp) / "ws"
-            out_dir = Path(tmp) / "out"
-            fixtures = support.make_fixtures(Path(tmp) / "fixtures")
-            run_cli(["--workspace", str(workspace), "entry", "--mark-only"])
-            run_cli(["--workspace", str(workspace), "entry", "--choose", "1"])
-            run_cli(["--workspace", str(workspace), "edit", "person", "add", "--platform", "bilibili",
-                     "--name", "示例UP主", "--uid", "1000001"])
-            run_cli(["--workspace", str(workspace), "edit", "person", "add", "--platform", "rss",
-                     "--name", "示例 RSS", "--url", "https://example.com/feed"])
-            args = ["--workspace", str(workspace), "run", "--fixtures", str(fixtures),
-                    "--out", str(out_dir), "--json"]
-            self.assertEqual(run_cli(args)[0], 0)
-            first = (out_dir / "信息总结.html").read_text(encoding="utf-8")
-            self.assertIn("示例UP主", first)
-            code, _, err = run_cli(["--workspace", str(workspace), "edit", "person", "rm", "--uid", "1000001"])
-            self.assertEqual(code, 0, err)
-            self.assertEqual(run_cli(args)[0], 0)
-            second = (out_dir / "信息总结.html").read_text(encoding="utf-8")
-            self.assertNotIn("示例UP主", second)
-            self.assertIn("示例 RSS", second)
-
-
-if __name__ == "__main__":
+import support
+class EndToEndTest(support.SkillTest):
+    def setUp(self):
+        super().setUp()
+        support.write_config(self.root, people=[{'platform': 'bilibili', 'name': '示例UP主', 'uid': '1000001', 'enabled': True}, {'platform': 'rss', 'name': '示例订阅', 'url': 'https://example.com/feed', 'enabled': True}], zones=[{'name': '科技', 'members': ['bilibili:1000001']}])
+        self.stamp = support.today_at(8, 0)
+        self._stub_network()
+    def _stub_network(self):
+        fetch = self.mods['fetch']
+        def fake_json(url, headers, validator, budget):
+            payload = support.fixture_json('bilibili.ok.json') if 'bilibili' in url else support.fixture_json('douyin_hot.ok.json')
+            self.assertTrue(validator(payload))
+            return payload
+        def fake_text(url, headers, validator, budget):
+            text = support.fixture('rss.ok.xml')
+            self.assertTrue(validator(text))
+            return text
+        fetch.get_json = fake_json
+        fetch.get_text = fake_text
+        fetch._download_image = lambda url, folder, budget, max_bytes, kind: ('', '')
+    def _fetch(self):
+        fetch = self.mods['fetch']
+        return fetch.run_fetch(self.root, now=self.stamp)
+    def test_fetch_writes_three_source_trees(self):
+        result = self._fetch()
+        self.assertTrue(result['written'] >= 3, result)
+        date = self.stamp[:10]
+        hot = self.root / 'database' / '热榜' / date / '001.json'
+        up = self.root / 'database' / 'up主' / '1000001' / date / '001.json'
+        rss_files = list((self.root / 'database' / 'rss').glob('*/%s/001.json' % date))
+        self.assertTrue(hot.is_file())
+        self.assertTrue(up.is_file())
+        self.assertEqual(len(rss_files), 1)
+        payload = json.loads(up.read_text(encoding='utf-8'))
+        self.assertEqual(payload['source'], 'bilibili')
+        self.assertEqual(len(payload['items']), 3)
+        self.assertTrue((self.root / 'database' / '_state.json').is_file())
+    def test_build_produces_single_file(self):
+        self._fetch()
+        render = self.mods['render']
+        config_mod = self.mods['config']
+        config = config_mod.load_config(self.root)
+        page = render.build_page(config, self.stamp[:10], self.root)
+        target = Path(page['file'])
+        self.assertEqual(page['name'], '%s-第1期.html' % self.stamp[:10])
+        self.assertTrue(target.is_file())
+        self.assertEqual([p.name for p in (self.root / 'result').iterdir()], [page['name']])
+        raw = target.read_bytes()
+        self.assertTrue(raw.startswith(b'\xef\xbb\xbf'))
+        html = raw.decode('utf-8-sig')
+        self.assertIn('每日社媒简报', html)
+        self.assertIn('热榜第一词', html)
+        self.assertIn('示例UP主', html)
+        self.assertIn('科技', html)
+        self.assertIn('关注提醒', html)
+        self.assertNotIn('{{', html)
+        for bad in ('<script src=', '<link ', 'src="http', 'url(http', 'images/', 'data.js'):
+            self.assertNotIn(bad, html)
+    def test_build_does_not_refresh_search_page(self):
+        self._fetch()
+        import commands
+        payload = commands._build_payload(self.stamp[:10])
+        self.assertTrue(payload['ok'])
+        self.assertNotIn('search', payload)
+        self.assertEqual([p.name for p in (self.root / 'result').iterdir()], ['%s-第1期.html' % self.stamp[:10]])
+    def test_search_refresh_produces_single_file(self):
+        self._fetch()
+        render = self.mods['render']
+        config = self.mods['config'].load_config(self.root)
+        render.build_page(config, self.stamp[:10], self.root)
+        search_info = self.mods['search'].refresh(self.root)
+        self.assertTrue(search_info['ok'])
+        target = self.root / 'result' / '全库搜索.html'
+        self.assertTrue(target.is_file())
+        html = target.read_text(encoding='utf-8-sig')
+        self.assertIn('订阅文章一', html)
+        self.assertIn('打开当天简报', html)
+        self.assertIn('dailybrief-data', html)
+        self.assertFalse((self.root / 'result' / 'index.html').exists())
+    def test_build_command_scans_snapshots_once(self):
+        self._fetch()
+        import commands
+        db = self.mods['database']
+        calls = {'n': 0}
+        original = db.scan_snapshots
+        def counting(base=None):
+            calls['n'] += 1
+            return original(base)
+        db.scan_snapshots = counting
+        try:
+            payload = commands._build_payload(self.stamp[:10])
+        finally:
+            db.scan_snapshots = original
+        self.assertTrue(payload['ok'])
+        self.assertEqual(calls['n'], 1)
+    def test_build_reads_each_snapshot_once(self):
+        self._fetch()
+        db = self.mods['database']
+        models = self.mods['models']
+        yesterday = models.date_minus_days(1)
+        old_item = models.Item(id='old-1', source='bilibili', title='历史条目', url='https://example.com/old-1', owner_id='1000001', published_at=support.at_local(yesterday, 9))
+        db.write_snapshot('bilibili', 'bilibili:1000001', '示例UP主', [old_item], support.at_local(yesterday, 8), self.root)
+        import commands
+        calls = {'n': 0}
+        original = db._read_snapshot
+        def counting(path):
+            calls['n'] += 1
+            return original(path)
+        db._read_snapshot = counting
+        try:
+            payload = commands._build_payload(self.stamp[:10])
+        finally:
+            db._read_snapshot = original
+        files = db.scan_snapshots(self.root)
+        self.assertTrue(payload['ok'])
+        self.assertGreaterEqual(len(files), 4)
+        self.assertEqual(calls['n'], len(files))
+    def test_fetch_then_build_shares_parse_cache(self):
+        db = self.mods['database']
+        models = self.mods['models']
+        yesterday = models.date_minus_days(1)
+        old_item = models.Item(id='old-cache-1', source='bilibili', title='历史缓存条目', url='https://example.com/old-cache-1', owner_id='1000001', published_at=support.at_local(yesterday, 9))
+        db.write_snapshot('bilibili', 'bilibili:1000001', '示例UP主', [old_item], support.at_local(yesterday, 8), self.root)
+        import commands
+        calls = {'n': 0}
+        original = db._read_snapshot
+        def counting(path):
+            calls['n'] += 1
+            return original(path)
+        cache = {}
+        db._read_snapshot = counting
+        try:
+            fetched = self.mods['fetch'].run_fetch(self.root, now=self.stamp, cache=cache)
+            files = db.scan_snapshots(self.root)
+            self.assertGreaterEqual(len(files), 4)
+            self.assertEqual(calls['n'], len(files))
+            payload = commands._build_payload(self.stamp[:10], cache=cache)
+        finally:
+            db._read_snapshot = original
+        self.assertTrue(fetched['ok'])
+        self.assertTrue(payload['ok'])
+        self.assertEqual(calls['n'], len(files))
+    def test_second_build_gets_next_sequence(self):
+        self._fetch()
+        render = self.mods['render']
+        config = self.mods['config'].load_config(self.root)
+        first = render.build_page(config, self.stamp[:10], self.root)
+        second = render.build_page(config, self.stamp[:10], self.root)
+        self.assertEqual(first['sequence'], 1)
+        self.assertEqual(second['sequence'], 2)
+        self.assertEqual((first['name'], second['name']), ('%s-第1期.html' % self.stamp[:10], '%s-第2期.html' % self.stamp[:10]))
+    def test_new_badge_and_repeat_overwrite(self):
+        fetch = self.mods['fetch']
+        database = self.mods['database']
+        first = self._fetch()
+        snapshots_before = len(database.scan_snapshots(self.root))
+        second = self._fetch()
+        self.assertEqual(len(database.scan_snapshots(self.root)), snapshots_before)
+        self.assertTrue(second['overwritten'] >= 3, second)
+        self.assertEqual(first['written'], second['written'])
+if __name__ == '__main__':
     unittest.main()

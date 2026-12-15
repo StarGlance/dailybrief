@@ -1,4 +1,1 @@
-{
-  "ok": false,
-  "error": "HTTP 412 from douyin hot endpoint"
-}
+{"status_code": 1, "message": "blocked"}

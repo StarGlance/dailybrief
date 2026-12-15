@@ -1,38 +1,97 @@
-"""Bilibili UP source: concurrent, retried, per-person isolated."""
-from __future__ import annotations
-
-import re
 import urllib.parse
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
-from fetch import Fetcher, gather_people
-from models import ReportSpec, SourceResult, normalize_many, parse_bilibili_mid
+import limits
+from models import Item, https_url, normalize_many
 
-FIXTURE = "bilibili.ok.json"
+SOURCE = "bilibili"
 SPACE_URL = "https://api.bilibili.com/x/space/arc/search?mid=%s&pn=1&ps=10"
+INFO_URL = "https://api.bilibili.com/x/space/acc/info?mid=%s"
 MOBILE_UA = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
     "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 )
+# B 站图床支持 @宽w_高h_1e_1c.jpg 后缀：抓取阶段就要小图，单文件内联才不会把 HTML 撑大
+THUMB_SUFFIX = {"cover": "@480w_270h_1e_1c.jpg", "avatar": "@96w_96h_1e_1c.jpg"}
 
 
-def _mid(person: Dict[str, Any]) -> str:
-    for key in ("id", "url", "输入"):
-        mid = parse_bilibili_mid(person.get(key))
-        if mid:
-            return mid
+def thumbnail_url(url: str, kind: str) -> str:
+    """把 hdslb 图床地址换成缩略图地址；非该图床或已带后缀的原样返回。"""
+    text = str(url or "").strip()
+    suffix = THUMB_SUFFIX.get(kind, "")
+    if not text or not suffix:
+        return text
+    try:
+        parts = urllib.parse.urlsplit(text)
+    except ValueError:
+        return text
+    host = (parts.hostname or "").lower()
+    if not (host == "hdslb.com" or host.endswith(".hdslb.com")):
+        return text
+    if parts.query or parts.fragment or "@" in parts.path:
+        return text
+    if not parts.path.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+        return text
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path + suffix, "", ""))
+
+def build_url(mid: str) -> str:
+    return SPACE_URL % urllib.parse.quote(str(mid))
+
+def build_avatar_url(mid: str) -> str:
+    return INFO_URL % urllib.parse.quote(str(mid))
+
+def avatar_url(data: Any) -> str:
+    if not isinstance(data, dict):
+        return ""
+    payload = data.get("data") if isinstance(data.get("data"), dict) else {}
+    candidates = [payload.get("face"), data.get("face")]
+    card = payload.get("card") if isinstance(payload.get("card"), dict) else {}
+    candidates.append(card.get("face"))
+    for candidate in candidates:
+        url = https_url(candidate)
+        if url:
+            return url
+    try:
+        video_rows = rows(data)
+    except Exception:
+        video_rows = []
+    for row in video_rows:
+        if not isinstance(row, dict):
+            continue
+        owner = row.get("owner") if isinstance(row.get("owner"), dict) else {}
+        for candidate in (row.get("face"), owner.get("face")):
+            url = https_url(candidate)
+            if url:
+                return url
     return ""
 
+def cover_headers(url: str) -> Dict[str, str]:
+    headers = {"Accept": "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8"}
+    try:
+        host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host == "hdslb.com" or host.endswith(".hdslb.com"):
+        headers["Referer"] = "https://www.bilibili.com/"
+    return headers
 
-def _valid(data: Dict[str, Any]) -> bool:
+def headers(mid: str) -> Dict[str, str]:
+    return {
+        "User-Agent": MOBILE_UA,
+        "Referer": "https://m.bilibili.com/space/%s" % mid,
+        "Origin": "https://m.bilibili.com",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+    }
+
+def valid(data: Any) -> bool:
     if not isinstance(data, dict):
         return False
     if "code" in data and data.get("code") != 0:
         return False
     return True
 
-
-def _rows(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+def rows(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     payload = data.get("data") if isinstance(data.get("data"), dict) else data
     if isinstance(payload, dict):
         if isinstance(payload.get("list"), dict):
@@ -45,56 +104,11 @@ def _rows(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         return data["items"]
     return []
 
-
-def _fetch_person(person: Dict[str, Any], fetcher: Fetcher) -> Tuple[List[Any], str, str, str, int]:
-    """Return (items, mode, fetched_at, error, budget_skipped)."""
-    if fetcher.expired():
-        return [], "", "", "", 1
-    name = str(person.get("输入") or "")
-    zone = str(person.get("分区") or "关注")
-    mid = _mid(person)
-    if not mid:
-        return [], "", "", "%s：缺少 UID 或空间链接" % (name or "B站"), 0
-    url = SPACE_URL % urllib.parse.quote(mid)
-    referer = "https://m.bilibili.com/space/%s" % mid
-    headers = {
-        "User-Agent": MOBILE_UA,
-        "Referer": referer,
-        "Origin": "https://m.bilibili.com",
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "zh-CN,zh;q=0.9",
-    }
-    cache_key = "bilibili-%s" % re.sub(r"[^0-9A-Za-z_.-]", "_", mid or "default")[:40]
-    try:
-        fetched = fetcher.with_retry(
-            lambda: fetcher.get_json(
-                url,
-                FIXTURE,
-                "bilibili",
-                validator=_valid,
-                headers=headers,
-                cache_key=cache_key,
-                inbox_subject=mid or name,
-            ),
-            attempts=3,
-            base=1.0,
-        )
-    except Exception as exc:
-        return [], "", "", "%s：%s" % (name or "B站", str(exc)[:160]), 0
-    rows = _rows(fetched.data or {})
-    items = normalize_many(rows[:10], "bilibili", zone, default_author=name)
+def parse(data: Dict[str, Any], mid: str, name: str = "") -> List[Item]:
+    items = normalize_many(rows(data)[: limits.BILIBILI_ITEMS_PER_PERSON], SOURCE, default_author=name)
     for item in items:
         if not item.author:
             item.author = name
-        # Identity, not display name: two follows may share a name.
-        item.owner_id = mid
-    return items, fetched.mode, fetched.fetched_at, "", 0
 
-
-def fetch(spec: ReportSpec, config: Dict[str, Any], fetcher: Fetcher) -> SourceResult:
-    people = [
-        person
-        for person in (config.get("people") or [])
-        if person.get("平台") == "bilibili" and person.get("启用", True)
-    ]
-    return gather_people("bilibili", people, lambda person: _fetch_person(person, fetcher), unit="关注")
+        item.owner_id = str(mid)
+    return items

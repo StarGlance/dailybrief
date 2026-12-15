@@ -1,4 +1,1 @@
-{
-  "ok": false,
-  "error": "HTTP 412 from bilibili space endpoint"
-}
+{"code": -404, "message": "啥都木有"}

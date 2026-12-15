@@ -1,425 +1,222 @@
-"""Self-checks, backup/restore, cleanup, and disk reporting."""
-from __future__ import annotations
-
 import hashlib
-import json
-import os
+import random
 import re
-import shutil
-import time
-from datetime import datetime
+import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Tuple
+import config as config_mod
+import database
+import paths
+from models import parse_iso_strict
+MIN_PYTHON = (3, 8)
+VERSION_RE = re.compile('^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.]+)?$')
+SAMPLE_SEED = 0
+SAMPLE_EXTRA = 5
+TEMPLATE_FILES = ('page.html', 'style.css', 'ui.js', 'app.js', 'search.html', 'search.js')
 
-from config import (
-    SETTINGS_VERSION,
-    ConfigError,
-    _load_defaults,
-    default_to_user,
-    identity_warnings,
-    load_config,
-    save_config,
-    settings_version,
-    validate_user,
-)
-from contracts import validate_instance
-from paths import (
-    ASSETS_DIR,
-    PathError,
-    backups_dir,
-    cache_dir,
-    covers_dir,
-    ensure_dirs,
-    entry_path,
-    is_within,
-    last_good_settings_path,
-    list_snapshots,
-    onboarding_path,
-    output_root,
-    read_json,
-    resolve_snapshot,
-    settings_path,
-    state_dir,
-    unique_backup_path,
-)
-from store import SCHEMA_VERSION, Store
-from entry import MENU_VERSION
+def _check(name: str, ok: bool, detail: str, fix: str='') -> Dict[str, Any]:
+    row = {'name': name, 'ok': bool(ok), 'detail': detail}
+    if fix and (not ok):
+        row['fix'] = fix
+    return row
 
-ARCHIVE_RE = re.compile(r"^信息总结-(\d{4}-\d{2}-\d{2})\.html$")
-COVER_TTL = 30 * 24 * 3600
-COVER_MAX_BYTES = 300 * 1024 * 1024
-BACKUP_MAX = 10
-CACHE_TTL = 7 * 24 * 3600
-CACHE_MAX_BYTES = 200 * 1024 * 1024
+def _hash_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open('rb') as handle:
+        for chunk in iter(lambda: handle.read(65536), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
+def _check_python() -> Dict[str, Any]:
+    return _check('python', sys.version_info >= MIN_PYTHON, 'Python %d.%d.%d' % sys.version_info[:3], '需要 Python 3.8 或更高版本')
 
-def _check(name: str, ok: bool, detail: str = "") -> Dict[str, Any]:
-    return {"name": name, "ok": ok, "detail": detail}
+def _check_version(version: str) -> Dict[str, Any]:
+    return _check('version', bool(VERSION_RE.match(version)), 'VERSION = %s' % version, 'VERSION 文件缺失或格式不对（例如 7.0.0-beta.1）')
 
-
-def _dir_size(path: Path) -> int:
-    total = 0
-    if not path.exists():
-        return 0
-    for item in path.rglob("*"):
-        if item.is_file() and not item.is_symlink():
-            try:
-                total += item.stat().st_size
-            except OSError:
-                continue
-    return total
-
-
-def disk_usage(workspace: Path) -> Dict[str, int]:
-    return {
-        "covers": _dir_size(covers_dir(workspace)),
-        "backups": _dir_size(backups_dir(workspace)),
-        "archive": _dir_size(output_root(workspace) / "归档"),
-        "state": _dir_size(state_dir(workspace)),
-        "entry": entry_path(workspace).stat().st_size if entry_path(workspace).exists() else 0,
-    }
-
-
-def _runtime_traces(workspace: Path) -> bool:
-    """Evidence that this workspace was used before, scoped to the workspace.
-
-    The default output root lives inside the skill directory and is shared by
-    every workspace, so its existence alone proves nothing; only files that
-    belong to this workspace (or an output root inside it) count.
-    """
-    if settings_path(workspace).exists() or last_good_settings_path(workspace).exists():
-        return True
-    # A bare result/ directory proves nothing (the shipped package has one);
-    # only files that this workspace actually produced count.
-    root = output_root(workspace)
-    if not is_within(workspace, root):
-        return False
-    if entry_path(workspace).exists():
-        return True
-    archive = root / "归档"
-    return archive.exists() and any(archive.glob("信息总结-*.html"))
-
-
-def check(
-    workspace: Path,
-    fix: bool = False,
-    deep: bool = False,
-    release: bool = False,
-) -> Dict[str, Any]:
-    checks: List[Dict[str, Any]] = []
-    if fix:
-        ensure_dirs(workspace)
-    checks.append(_check("工作区", workspace.exists(), str(workspace)))
-    root = output_root(workspace)
-    writable = os.access(str(root if root.exists() else root.parent), os.W_OK)
-    checks.append(_check("输出目录", writable, str(root)))
-    state = state_dir(workspace)
-    if state.exists():
-        checks.append(_check("运行时目录", True, str(state)))
-    elif _runtime_traces(workspace):
-        # Used before, state gone: a warning, not a silent re-init.
-        checks.append(
-            _check(
-                "运行时目录",
-                False,
-                str(state) + "；运行时目录缺失，可能已被删除；如确认重建请 doctor check --fix",
-            )
-        )
-    else:
-        checks.append(_check("运行时目录", True, str(state) + "；尚未初始化，首次运行创建"))
-    checks.append(_check("模板", (ASSETS_DIR / "template.html").exists(), str(ASSETS_DIR / "template.html")))
-    checks.append(_check("设置 schema", (ASSETS_DIR / "schema" / "settings.schema.json").exists(), ""))
-
-    structural_warning = ""
+def _read_text(path: Path) -> Optional[str]:
     try:
-        config, source, warning = load_config(workspace)
-        # Identity gaps are reported by their own check; they are not a broken
-        # settings file and must never trigger the reset path below.
-        structural_warning = "" if (warning or "").startswith("关注身份不完整") else (warning or "")
-        schema_errors = validate_instance(default_to_user(config), "settings.schema.json")
-        checks.append(
-            _check(
-                "设置",
-                not structural_warning and not schema_errors,
-                "%s%s" % (source, ("；" + structural_warning) if structural_warning else ""),
-            )
-        )
+        return path.read_text(encoding='utf-8')
+    except OSError:
+        return None
+
+def _version_markers(version: str) -> Tuple[Tuple[str, Path, str], ...]:
+    return (('SKILL.md', Path('SKILL.md'), 'version: "%s"' % version), ('safe_http.py', Path('scripts') / 'safe_http.py', 'dailybrief/%s' % version), ('cli.py', Path('scripts') / 'cli.py', version))
+
+def _check_version_strings(version: str, root: Path) -> Dict[str, Any]:
+    mismatched: List[str] = []
+    for label, relative, marker in _version_markers(version):
+        content = _read_text(root / relative)
+        if content is None:
+            mismatched.append('%s（缺失）' % label)
+        elif marker not in content:
+            mismatched.append(label)
+    return _check('versions', not mismatched, '版本串一致：VERSION / SKILL.md / safe_http.py / cli.py 均为 %s' % version if not mismatched else '版本串不一致：%s' % '、'.join(mismatched), '把 version 同步为 VERSION 里的值，再重建 manifest')
+
+def _check_config(base: Optional[Path]) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    try:
+        config = config_mod.load_config(base)
+        people = len(config.get('people') or [])
+        zones = len(config.get('zones') or [])
+        return (_check('config', True, 'config.json 可解析：%d 位关注、%d 个分区' % (people, zones)), config)
+    except config_mod.ConfigError as exc:
+        return (_check('config', False, str(exc), '按提示修正 config.json；或在对话里重新设置该字段'), None)
+
+def _check_write(base: Optional[Path]) -> Dict[str, Any]:
+    try:
+        paths.ensure_dirs(base)
+        probe = paths.database_dir(base) / '.write-probe'
+        probe.write_text('ok', encoding='utf-8')
+        probe.unlink()
+    except OSError as exc:
+        return _check('write', False, 'database/ 或 result/ 不可写：%s' % exc, '检查目录权限或磁盘空间')
+    return _check('write', True, 'database/ 与 result/ 可写')
+
+def _check_database_health(base: Optional[Path]) -> Dict[str, Any]:
+    try:
+        snapshots = database.scan_snapshots(base)
+        dates = sorted({row['date'] for row in snapshots})
+        return _check('database', True, '%d 份快照、%d 天（%s）' % (len(snapshots), len(dates), dates[-1] if dates else '空'))
     except Exception as exc:
-        config, source, structural_warning = _load_defaults(), "defaults", str(exc)
-        checks.append(_check("设置", False, str(exc)))
-    identity_issues = identity_warnings(default_to_user(config))
-    checks.append(
-        _check(
-            "关注身份",
-            (not identity_issues) if release else True,
-            "；".join(identity_issues[:5]) if identity_issues else "全部关注都有可解析的身份",
-        )
-    )
-    if fix and structural_warning:
-        bad = settings_path(workspace)
-        if bad.exists():
-            try:
-                target = unique_backup_path(backups_dir(workspace), "设置", ".json")
-                shutil.copy2(str(bad), str(target))
-            except (OSError, PathError):
-                pass
-        try:
-            save_config(workspace, _load_defaults())
-            checks = [item for item in checks if item["name"] != "设置"]
-            checks.append(_check("设置修复", True, "坏文件已备份，已写回默认设置"))
-        except Exception as exc:
-            checks.append(_check("设置修复", False, str(exc)))
-    if fix and not settings_path(workspace).exists():
-        try:
-            save_config(workspace, _load_defaults())
-            checks.append(_check("设置初始化", True, str(settings_path(workspace))))
-        except Exception as exc:
-            checks.append(_check("设置初始化", False, str(exc)))
-    if fix and settings_path(workspace).exists():
-        try:
-            raw_version = settings_version(workspace)
-            if raw_version is not None and raw_version < SETTINGS_VERSION:
-                save_config(workspace, config)
-                checks.append(
-                    _check("设置迁移", True, "version %s → %s" % (raw_version, SETTINGS_VERSION))
-                )
-        except Exception as exc:
-            checks.append(_check("设置迁移", False, str(exc)))
+        return _check('database', False, 'database/ 无法读取：%s' % exc, '检查 database/ 是否被破坏')
 
-    store = Store(workspace)
-    if fix and not store.path.exists():
-        try:
-            store.init()
-        except Exception as exc:
-            checks.append(_check("数据库初始化", False, str(exc)))
-    elif fix:
-        try:
-            store.init()
-            checks.append(_check("数据库迁移", True, "schema=%s" % store.schema_version()))
-        except Exception as exc:
-            checks.append(_check("数据库迁移", False, str(exc)))
-    if store.path.exists():
-        try:
-            integrity = store.integrity_check()
-            checks.append(_check("数据库完整性", integrity == "ok", integrity))
-            checks.append(_check("条目数", True, str(store.count())))
-        except Exception as exc:
-            checks.append(_check("数据库", False, str(exc)))
-    else:
-        checks.append(_check("数据库", True, "尚未初始化；首次生成时创建"))
-
-    db_schema = store.schema_version()
-    settings_ver = settings_version(workspace)
-    menu_ver = None
-    state_file = onboarding_path(workspace)
-    if state_file.exists():
-        try:
-            menu_ver = read_json(state_file).get("menu_version")
-        except Exception:
-            menu_ver = None
-    migration_ok = (
-        db_schema in (None, SCHEMA_VERSION)
-        and settings_ver in (None, SETTINGS_VERSION)
-        and menu_ver in (None, MENU_VERSION)
-    )
-    checks.append(
-        _check(
-            "迁移状态",
-            migration_ok,
-            "db=%s settings=%s menu=%s（期望 %s/%s/%s）"
-            % (
-                "未初始化" if db_schema is None else db_schema,
-                "未生成" if settings_ver is None else settings_ver,
-                "未看过" if menu_ver is None else menu_ver,
-                SCHEMA_VERSION,
-                SETTINGS_VERSION,
-                MENU_VERSION,
-            ),
-        )
-    )
-
-    version_file = ASSETS_DIR.parent / "VERSION"
+def _snapshot_rel(path: Path, root: Path) -> str:
     try:
-        version_text = version_file.read_text(encoding="utf-8").strip()
-    except OSError:
-        version_text = ""
-    checks.append(_check("版本文件", bool(version_text), version_text or "缺失"))
-    manifest = ASSETS_DIR.parent / "manifest.json"
-    if manifest.exists():
-        try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            files = data.get("files") if isinstance(data.get("files"), list) else []
-            bad = []
-            for entry in files:
-                rel = str((entry or {}).get("path") or "")
-                expected = str((entry or {}).get("sha256") or "")
-                target = (ASSETS_DIR.parent / rel).resolve()
-                if not rel or not expected or not is_within(ASSETS_DIR.parent.resolve(), target) or not target.is_file():
-                    bad.append(rel or "?")
-                    continue
-                if hashlib.sha256(target.read_bytes()).hexdigest() != expected:
-                    bad.append(rel)
-            checks.append(
-                _check(
-                    "发布清单（生产文件）",
-                    data.get("version") == version_text and not bad,
-                    (str(manifest) + ("；校验失败：" + "、".join(bad[:5]) if bad else "；%d 个生产文件；发行文件不校验" % len(files))),
-                )
-            )
-        except Exception as exc:
-            checks.append(_check("发布清单", False, str(exc)))
-    else:
-        checks.append(
-            _check(
-                "发布清单",
-                not release,
-                "开发态未生成；发布前必须生成" if not release else "发布检查要求 manifest.json",
-            )
-        )
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.name
 
-    if deep:
-        checks.append(_check("入口页", entry_path(workspace).exists(), str(entry_path(workspace))))
-        checks.append(_check("last-good 设置", last_good_settings_path(workspace).exists(), str(last_good_settings_path(workspace))))
-        last_run = store.last_run() if store.path.exists() else None
-        checks.append(_check("最近运行", bool(last_run), json.dumps(last_run or {}, ensure_ascii=False)[:200]))
-        usage = disk_usage(workspace)
-        checks.append(_check("磁盘", True, "封面 %.1f MB · 备份 %.1f MB · 归档 %.1f MB" % (
-            usage["covers"] / 1024 / 1024,
-            usage["backups"] / 1024 / 1024,
-            usage["archive"] / 1024 / 1024,
-        )))
-    optional = {"最近运行", "入口页", "磁盘"}
-    ok = all(item["ok"] for item in checks if item["name"] not in optional)
-    return {"ok": ok, "checks": checks, "workspace": str(workspace), "settings_source": source, "disk": disk_usage(workspace)}
+def _sample_snapshots(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    latest: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for row in rows:
+        latest[row['source'], row['key']] = row
+    newest = list(latest.values())
+    newest_paths = {row['path'] for row in newest}
+    rest = sorted((row for row in rows if row['path'] not in newest_paths), key=lambda row: str(row['path']))
+    extra = random.Random(SAMPLE_SEED).sample(rest, min(SAMPLE_EXTRA, len(rest))) if rest else []
+    return newest + extra
 
-
-def backup(workspace: Path, what: str = "db") -> Dict[str, Any]:
-    ensure_dirs(workspace)
-    store = Store(workspace)
-    result: Dict[str, Any] = {"ok": True, "files": []}
-    if what in ("db", "all"):
-        store.init()
-        result["files"].append(str(store.snapshot()))
-    if what in ("config", "all"):
-        if settings_path(workspace).exists():
-            target = unique_backup_path(backups_dir(workspace), "设置", ".json")
-            shutil.copy2(str(settings_path(workspace)), str(target))
-            result["files"].append(str(target))
-        else:
-            result["ok"] = False
-            result["error"] = "没有 设置.json 可备份"
-    return result
-
-
-def restore(workspace: Path, snapshot: str = "latest", what: str = "db") -> Dict[str, Any]:
-    result: Dict[str, Any] = {"ok": True, "files": []}
-    store = Store(workspace)
-    if what in ("db", "all"):
-        try:
-            result["files"].append(str(store.restore(snapshot)))
-        except Exception as exc:
-            result["ok"] = False
-            result["error"] = str(exc)
-    if what in ("config", "all"):
-        try:
-            source = resolve_snapshot(backups_dir(workspace), snapshot, "config")
-            data = json.loads(source.read_text(encoding="utf-8"))
-            errors = validate_user(data)
-            if errors:
-                raise ConfigError("；".join(errors[:3]))
-            if settings_path(workspace).exists():
-                target = unique_backup_path(backups_dir(workspace), "设置", ".json")
-                shutil.copy2(str(settings_path(workspace)), str(target))
-            shutil.copy2(str(source), str(settings_path(workspace)))
-            result["files"].append(str(source))
-        except Exception as exc:
-            result["ok"] = False
-            result["error"] = str(exc)
-    return result
-
-
-def _safe_delete(path: Path, roots: Sequence[Path], dry_run: bool) -> int:
-    if path.is_symlink() or not path.is_file():
-        return 0
-    if not any(is_within(root, path) for root in roots):
-        return 0
-    if dry_run:
-        return 1
+def _snapshot_problems(path: Path) -> List[str]:
     try:
-        path.unlink()
-        return 1
-    except OSError:
-        return 0
-
-
-def cleanup(
-    workspace: Path,
-    config: Optional[Dict[str, Any]] = None,
-    dry_run: bool = True,
-    out: Optional[str] = None,
-) -> Dict[str, Any]:
-    config = config or load_config(workspace)[0]
-    content = config.get("content") or {}
-    archive_days = max(0, int(content.get("archive_days", 90)))
-    retention_days = int(content.get("retention_days", 180))
-    now = time.time()
-    roots = [output_root(workspace, out), state_dir(workspace)]
-    stats: Dict[str, Any] = {"dry_run": dry_run, "archives": 0, "covers": 0, "backups": 0, "runs": 0, "items": 0, "cache": 0}
-
-    if archive_days > 0:
-        for path in sorted((output_root(workspace, out) / "归档").glob("信息总结-*.html")):
-            match = ARCHIVE_RE.match(path.name)
-            if not match:
-                continue
+        data = database.load_snapshot(path)
+    except database.DatabaseError as exc:
+        return [str(exc)]
+    items = data.get('items')
+    if not isinstance(items, list):
+        return ['items 不是数组']
+    problems: List[str] = []
+    avatar = data.get('avatar_file')
+    if avatar not in (None, '') and database.avatar_file_of({'avatar_file': avatar}) != avatar:
+        problems.append('avatar_file 路径形状应为 covers/<文件名>')
+    for index, entry in enumerate(items):
+        if not isinstance(entry, dict):
+            problems.append('第 %d 条不是对象' % (index + 1))
+            continue
+        if not str(entry.get('id') or '').strip() or not str(entry.get('title') or '').strip():
+            problems.append('第 %d 条缺少 id 或 title' % (index + 1))
+        raw_time = str(entry.get('published_at') or '').strip()
+        if raw_time:
             try:
-                age = (datetime.now() - datetime.strptime(match.group(1), "%Y-%m-%d")).days
-            except ValueError:
-                continue
-            if age > archive_days:
-                stats["archives"] += _safe_delete(path, roots, dry_run)
+                parse_iso_strict(raw_time)
+            except Exception:
+                problems.append('第 %d 条 published_at 无法解析' % (index + 1))
+    return problems
 
-    covers = []
-    if covers_dir(workspace).exists():
-        for path in covers_dir(workspace).glob("*"):
-            if path.is_file() and not path.is_symlink():
-                try:
-                    covers.append((path, path.stat().st_mtime, path.stat().st_size))
-                except OSError:
-                    continue
-    covers.sort(key=lambda item: item[1])
-    total = sum(item[2] for item in covers)
-    for path, mtime, size in covers:
-        if now - mtime > COVER_TTL or total > COVER_MAX_BYTES:
-            stats["covers"] += _safe_delete(path, roots, dry_run)
-            total -= size
+def _check_snapshots(base: Optional[Path]=None) -> Dict[str, Any]:
+    rows = database.scan_snapshots(base)
+    if not rows:
+        return _check('snapshots', True, '暂无快照，跳过抽样')
+    sample = _sample_snapshots(rows)
+    root = paths.root(base)
+    problems: List[str] = []
+    first_bad = ''
+    for row in sample:
+        rel = _snapshot_rel(row['path'], root)
+        for problem in _snapshot_problems(row['path']):
+            problems.append('%s: %s' % (rel, problem))
+            first_bad = first_bad or rel
+    if not problems:
+        return _check('snapshots', True, '抽查 %d 份快照，全部通过' % len(sample))
+    detail = '抽查 %d 份快照发现 %d 处问题：%s（首个：%s）' % (len(sample), len(problems), '；'.join(problems[:3]), first_bad)
+    return _check('snapshots', False, detail, '删除 database/<主体>/<日期>/ 下损坏快照后重新 fetch')
 
-    cache_files = []
-    cache_folder = cache_dir(workspace)
-    if cache_folder.exists():
-        for path in cache_folder.glob("*"):
-            if path.is_file() and not path.is_symlink():
-                try:
-                    cache_files.append((path, path.stat().st_mtime, path.stat().st_size))
-                except OSError:
-                    continue
-    cache_files.sort(key=lambda item: item[1])
-    total_cache = sum(item[2] for item in cache_files)
-    for path, mtime, size in cache_files:
-        if now - mtime > CACHE_TTL or total_cache > CACHE_MAX_BYTES:
-            stats["cache"] += _safe_delete(path, roots, dry_run)
-            total_cache -= size
+def _check_templates(base: Optional[Path]) -> Dict[str, Any]:
+    template_dir = paths.template_dir(base)
+    missing = [name for name in TEMPLATE_FILES if not (template_dir / name).is_file()]
+    return _check('templates', not missing, '模板齐全' if not missing else '缺少：%s' % '、'.join(missing), '从发布包里恢复 assets/template/ 下的文件')
 
-    for kind in ("db", "config"):
-        for path in list_snapshots(backups_dir(workspace), kind)[:-BACKUP_MAX]:
-            stats["backups"] += _safe_delete(path, roots, dry_run)
+def _check_menu(base: Optional[Path]) -> Dict[str, Any]:
+    menu = paths.references_dir(base) / 'menu.md'
+    if not menu.is_file():
+        return _check('menu', False, 'references/menu.md 缺失', '恢复 references/menu.md 的原文菜单（8 项 + 回数字说明）')
+    text = _read_text(menu) or ''
+    numbers = re.findall('^([1-8])｜', text, flags=re.MULTILINE)
+    problems: List[str] = []
+    missing = [str(index) for index in range(1, 9) if numbers.count(str(index)) != 1]
+    if missing:
+        problems.append('编号项缺失或重复：%s' % '、'.join(missing))
+    if '回数字继续' not in text:
+        problems.append('缺少「回数字继续」说明')
+    if problems:
+        return _check('menu', False, 'references/menu.md 结构异常：%s' % '；'.join(problems), '恢复 references/menu.md 的原文菜单（8 项 + 回数字说明）')
+    return _check('menu', True, 'references/menu.md 存在（8 项编号 + 回数字说明）')
 
-    store = Store(workspace)
-    if store.path.exists():
-        if not dry_run:
-            stats["items"] = store.prune_items(retention_days)
-            stats["runs"] = store.prune_runs()
-        else:
-            stats["items"] = 0
-            stats["runs"] = 0
-    stats["disk"] = disk_usage(workspace)
-    return stats
+def _manifest_problems(root: Path, manifest: Dict[str, Any]) -> List[str]:
+    bad: List[str] = []
+    for row in manifest.get('files') or []:
+        path = root / str(row.get('path') or '')
+        if not path.is_file():
+            bad.append('%s（缺失）' % row.get('path'))
+            continue
+        if _hash_file(path) != row.get('sha256'):
+            bad.append('%s（哈希不符）' % row.get('path'))
+    return bad
+
+def _check_manifest(base: Optional[Path], version: str) -> Dict[str, Any]:
+    root = paths.root(base)
+    manifest_path = root / 'manifest.json'
+    if not manifest_path.is_file():
+        return _check('manifest', False, 'manifest.json 缺失', '运行 python tools/build_manifest.py 生成')
+    try:
+        manifest = paths.read_json(manifest_path, max_bytes=4 * 1024 * 1024)
+    except (paths.PathError, OSError) as exc:
+        return _check('manifest', False, 'manifest.json 无法读取：%s' % exc, '重新生成 manifest')
+    rows = manifest.get('files') or []
+    bad = _manifest_problems(root, manifest)
+    manifest_version = str(manifest.get('version') or '')
+    version_ok = manifest_version == version
+    detail = 'manifest 校验通过（%d 个文件）' % len(rows) if not bad and version_ok else 'manifest 异常：版本 %s，问题 %d 处%s' % (manifest_version or '未知', len(bad), '：' + '、'.join(bad[:3]) if bad else '')
+    return _check('manifest', not bad and version_ok, detail, '重新运行 python tools/build_manifest.py；改过模板后必须重建 manifest')
+
+def _check_settings(config: Dict[str, Any]) -> Dict[str, Any]:
+    settings = config.get('settings') or {}
+    return _check('settings', True, '每人 %s 条 · 热榜 %s 条 · 保留 %s 天 · 定时 %s' % (settings.get(config_mod.SETTING_PER_PERSON), settings.get(config_mod.SETTING_HOT), settings.get(config_mod.SETTING_RETENTION), settings.get(config_mod.SETTING_TIME)))
+
+def check(base: Optional[Path]=None) -> Dict[str, Any]:
+    version = paths.version(base)
+    root = paths.root(base)
+    checks: List[Dict[str, Any]] = [_check_python(), _check_version(version), _check_version_strings(version, root)]
+    config_row, config = _check_config(base)
+    checks.append(config_row)
+    checks.append(_check_write(base))
+    checks.append(_check_database_health(base))
+    try:
+        checks.append(_check_snapshots(base))
+    except Exception as exc:
+        checks.append(_check('snapshots', False, '快照抽样失败：%s' % exc, '检查 database/ 是否被破坏'))
+    checks.append(_check_templates(base))
+    checks.append(_check_menu(base))
+    checks.append(_check_manifest(base, version))
+    if config is not None:
+        checks.append(_check_settings(config))
+    return {'ok': all((row['ok'] for row in checks)), 'checks': checks}
+
+def render_text(result: Dict[str, Any]) -> str:
+    lines = []
+    for row in result.get('checks') or []:
+        mark = 'OK  ' if row['ok'] else 'FAIL'
+        lines.append('[%s] %s — %s' % (mark, row['name'], row['detail']))
+        if row.get('fix'):
+            lines.append('       修复：%s' % row['fix'])
+    lines.append('')
+    lines.append('结论：%s' % ('全部通过' if result.get('ok') else '存在问题，见上面 FAIL 项'))
+    return '\n'.join(lines)

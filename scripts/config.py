@@ -1,573 +1,479 @@
-"""Settings loading, validation, migration, and user-facing Chinese mapping."""
-from __future__ import annotations
-
-import copy
-import json
 import re
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from contracts import validate_instance
-from models import normalize_url, parse_bilibili_mid, person_identity, safe_url
-from paths import (
-    ASSETS_DIR,
-    atomic_write_text,
-    last_good_settings_path,
-    read_json,
-    settings_path,
-    write_json,
-)
+import limits
+import paths
+from models import clean_text, normalize_url, now_iso, parse_bilibili_mid, person_identity, rss_feed_key, safe_timestamp, safe_url
 
-SETTINGS_VERSION = 4
-MAX_PEOPLE = 100
-MAX_ZONES = 30
-TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-_TRUE_VALUES = {"1", "true", "yes", "on", "是", "开", "打开", "启用"}
-_FALSE_VALUES = {"0", "false", "no", "off", "否", "关", "关闭", "禁用"}
-
-SIZE_TIERS = {"省流量": "economy", "标准": "standard", "清晰": "hd"}
-LAYOUTS = {"封面流": "standard", "杂志流": "magazine", "清单": "list"}
-IMAGE_SIZES = {"小": "small", "中": "medium", "大": "large"}
-THEME_FWD = {"深色": "dark", "浅色": "light"}
-FONT_FWD = {"系统": "system", "宋体": "song", "黑体": "hei"}
-LAYOUTS_REV = {v: k for k, v in LAYOUTS.items()}
-SIZE_TIERS_REV = {value: key for key, value in SIZE_TIERS.items()}
-IMAGE_SIZES_REV = {value: key for key, value in IMAGE_SIZES.items()}
-
-# cn_full -> (forward map, forward fallback [None=passthrough], reverse map, reverse fallback)
-_ENUM = {
-    "外观.主题": (THEME_FWD, None, {"dark": "深色", "light": "浅色", "深色": "深色", "浅色": "浅色"}, "浅色"),
-    "外观.字体": (FONT_FWD, None, {"system": "系统", "song": "宋体", "hei": "黑体"}, "系统"),
-    "外观.图片尺寸": (IMAGE_SIZES, None, IMAGE_SIZES_REV, "大"),
-    "内容.体积": (SIZE_TIERS, "standard", SIZE_TIERS_REV, "标准"),
-    "内容.版式": (LAYOUTS, "standard", LAYOUTS_REV, "封面流"),
+SETTING_HOT = "热榜条数"
+SETTING_PER_PERSON = "每人条数"
+SETTING_RETENTION = "保留天数"
+SETTING_COVERS = "封面"
+SETTING_HIDE_STALE = "未更新不显示封面"
+SETTING_TIME = "定时.时间"
+SETTING_KEYS = (SETTING_HOT, SETTING_PER_PERSON, SETTING_RETENTION, SETTING_COVERS, SETTING_HIDE_STALE, SETTING_TIME)
+SETTING_RULES = {
+    SETTING_HOT: ("int", limits.HOT_LIMIT_MIN, limits.HOT_LIMIT_MAX),
+    SETTING_PER_PERSON: ("int", limits.PER_PERSON_MIN, limits.PER_PERSON_MAX),
+    SETTING_RETENTION: ("int", limits.RETENTION_MIN, limits.RETENTION_MAX),
+    SETTING_COVERS: ("bool",),
+    SETTING_HIDE_STALE: ("bool",),
+    SETTING_TIME: ("time",),
 }
-
-# Single source of truth: (cn_full, en_path, default_cast, user_cast, user_default).
-_ROWS = [
-    ("外观.主题", ("appearance", "theme"), None, None, None),
-    ("外观.主色", ("appearance", "accent"), None, None, "#5aa9ff"),
-    ("外观.字体", ("appearance", "font"), None, None, "system"),
-    ("外观.列数", ("appearance", "columns"), int, None, 2),
-    ("外观.图片", ("appearance", "images"), bool, None, True),
-    ("外观.图片尺寸", ("appearance", "image_size"), None, None, "large"),
-    ("内容.热榜条数", ("content", "hot_limit"), int, None, 10),
-    ("内容.每人条数", ("content", "per_person"), int, None, 2),
-    ("内容.入口天数", ("content", "entry_days"), int, None, 7),
-    ("内容.保留天数", ("content", "retention_days"), int, None, 180),
-    ("内容.归档天数", ("content", "archive_days"), int, None, 90),
-    ("内容.体积", ("content", "size_tier"), None, None, "standard"),
-    ("内容.标题", ("content", "title"), None, None, "信息总结"),
-    ("内容.页脚", ("content", "footer"), None, None, ""),
-    ("内容.版式", ("content", "layout"), None, None, "standard"),
-    ("定时.时间", ("schedule", "time"), None, None, "08:00"),
-    ("定时.启用", ("schedule", "enabled"), bool, bool, True),
-    ("安全.允许HTTP", ("security", "allow_insecure_http"), bool, bool, False),
-]
-_SOURCE_KEYS = ("douyin_hot", "bilibili", "rss")
-SETTING_MAP = {row[0]: row[1] for row in _ROWS}
-SETTING_MAP.update({"源.%s" % key: ("sources", key) for key in _SOURCE_KEYS})
-
+DEFAULT_SETTINGS = {
+    SETTING_HOT: 10, SETTING_PER_PERSON: 2, SETTING_RETENTION: 30,
+    SETTING_COVERS: True, SETTING_HIDE_STALE: False, SETTING_TIME: "08:00",
+}
+PLATFORMS = ("bilibili", "rss")
+PLATFORM_LABELS = {"bilibili": "B站", "rss": "RSS"}
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+TRUE_WORDS = frozenset({"true", "1", "on", "yes", "y", "开", "是", "启用"})
+FALSE_WORDS = frozenset({"false", "0", "off", "no", "n", "关", "否", "停用"})
+MAX_NAME = 80
+MAX_ZONE_NAME = 40
+MAX_PEOPLE = 200
+MAX_ZONES = 40
 
 class ConfigError(ValueError):
     pass
 
-
-def load_defaults() -> Dict[str, Any]:
-    path = ASSETS_DIR / "defaults.json"
-    with path.open("r", encoding="utf-8") as handle:
-        data = json.load(handle)
-    if not isinstance(data, dict):
-        raise ConfigError("defaults.json 顶层必须是对象")
-    return data
-
-
-# Backwards-compatible alias for callers still importing the private name.
-_load_defaults = load_defaults
-
-
-def deep_merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
-    result = copy.deepcopy(base)
-    for key, value in (override or {}).items():
-        if isinstance(value, dict) and isinstance(result.get(key), dict):
-            result[key] = deep_merge(result[key], value)
-        else:
-            result[key] = value
-    return result
-
-
-def get_nested(data: Dict[str, Any], path: Tuple[str, ...], default: Any = None) -> Any:
-    current: Any = data
-    for key in path:
-        if not isinstance(current, dict) or key not in current:
-            return default
-        current = current[key]
-    return current
-
-
-def set_nested(data: Dict[str, Any], path: Tuple[str, ...], value: Any) -> None:
-    current = data
-    for key in path[:-1]:
-        if not isinstance(current.get(key), dict):
-            current[key] = {}
-        current = current[key]
-    current[path[-1]] = value
-
-
-def _default_user() -> Dict[str, Any]:
-    return default_to_user(_load_defaults())
-
-
-def migrate_user(user: Dict[str, Any]) -> Dict[str, Any]:
-    """Fill old V3 shapes and bump the schema version without losing user values."""
-    data = copy.deepcopy(user or {})
-    version = data.get("version")
-    if not isinstance(version, int):
-        version = 3
-    if version < 4:
-        content = data.setdefault("内容", {})
-        if isinstance(content, dict) and "归档天数" not in content:
-            content["归档天数"] = 90
-        data.setdefault("安全", {"允许HTTP": False})
-        data["version"] = 4
-    return data
-
-
-def user_to_default(user: Dict[str, Any]) -> Dict[str, Any]:
-    """Convert the Chinese 设置.json shape to the internal English shape."""
-    if not user:
-        return {}
-    if "appearance" in user or "content" in user:
-        return copy.deepcopy(user)
-    result: Dict[str, Any] = {}
-    for cn_full, en_path, _dcast, ucast, _default in _ROWS:
-        cn_group, cn_key = cn_full.split(".", 1)
-        source = user.get(cn_group) or {}
-        if cn_key not in source:
-            continue
-        value = source[cn_key]
-        if cn_full in _ENUM:
-            fwd, fallback = _ENUM[cn_full][0], _ENUM[cn_full][1]
-            value = fwd.get(value, value if fallback is None else fallback)
-        if ucast is not None:
-            value = ucast(value)
-        set_nested(result, en_path, value)
-    sources = user.get("源") or {}
-    if sources:
-        result["sources"] = dict(sources)
-    if "分区" in user:
-        result["zones"] = list(user.get("分区") or [])
-    if "关注" in user:
-        result["people"] = list(user.get("关注") or [])
-    return result
-
-
-def _user_value(config: Dict[str, Any], row: tuple) -> Any:
-    cn_full, en_path, dcast, _ucast, default = row
-    value = get_nested(config, en_path, default)
-    if cn_full in _ENUM:
-        rev, rev_default = _ENUM[cn_full][2], _ENUM[cn_full][3]
-        value = rev.get(value, rev_default)
-    if dcast is not None:
-        value = dcast(value)
-    return value
-
-
-def default_to_user(config: Dict[str, Any]) -> Dict[str, Any]:
-    """Convert internal English config to the Chinese 设置.json shape."""
-    user: Dict[str, Any] = {
-        "version": SETTINGS_VERSION,
-        "_说明": "设置可在对话里改；也可以手改本文件，改坏会自动回退到上次可用配置。",
+def default_config() -> Dict[str, Any]:
+    return {
+        "version": 1,
+        "onboarding": {
+            "schema_version": 1, "menu_version": 1, "seen_at": "", "awaiting_choice": False,
+            "awaiting_since": "", "choice": None, "chosen_at": "",
+        },
+        "settings": dict(DEFAULT_SETTINGS),
+        "people": [],
+        "zones": [],
     }
-    for group in ("外观", "内容", "定时", "安全"):
-        user[group] = {
-            row[0].split(".", 1)[1]: _user_value(config, row)
-            for row in _ROWS if row[0].split(".", 1)[0] == group
-        }
-    sources = config.get("sources") or {}
-    user["源"] = {key: bool(sources.get(key, True)) for key in _SOURCE_KEYS}
-    user["分区"] = list(config.get("zones") or ["关注"])
-    user["关注"] = list(config.get("people") or [])
-    return user
 
+def _fail(where: str, message: str) -> None:
+    raise ConfigError("%s：%s" % (where, message))
 
-def _semantic_errors(user: Dict[str, Any]) -> List[str]:
-    errors: List[str] = []
-    people = user.get("关注") or []
-    if len(people) > MAX_PEOPLE:
-        errors.append("关注对象不能超过 %d 个" % MAX_PEOPLE)
-    zones = user.get("分区") or []
-    if len(zones) > MAX_ZONES:
-        errors.append("分区不能超过 %d 个" % MAX_ZONES)
-    for index, person in enumerate(people):
-        if not isinstance(person, dict):
-            continue
-        name = str(person.get("输入") or "").strip()
-        if len(name) > 120:
-            errors.append("关注[%d].输入 过长" % index)
-    schedule = user.get("定时") or {}
-    if schedule.get("时间") and not TIME_RE.match(str(schedule["时间"])):
-        errors.append("定时.时间 必须是 HH:MM")
-    accent = (user.get("外观") or {}).get("主色")
-    if accent and not COLOR_RE.match(str(accent)):
-        errors.append("外观.主色 必须是 #RRGGBB")
-    return errors
-
-
-def identity_warnings(user: Dict[str, Any]) -> List[str]:
-    """Follows whose identity cannot be resolved without guessing a name.
-
-    Non-fatal on load (a hand-edited file must never be reset to defaults),
-    fatal on save so a follow without UID/feed URL cannot be written back.
-    """
-    warnings: List[str] = []
-    for index, person in enumerate(user.get("关注") or []):
-        if not isinstance(person, dict):
-            continue
-        label = str(person.get("输入") or "").strip() or "关注[%d]" % index
-        platform = str(person.get("平台") or "")
-        if platform == "bilibili":
-            candidates = (person.get("id"), person.get("url"), label)
-            if not any(parse_bilibili_mid(value) for value in candidates):
-                warnings.append("%s：B 站关注缺少可解析的 UID 或空间链接" % label)
-        elif platform == "rss":
-            if not safe_url(person.get("url") or label):
-                warnings.append("%s：RSS 关注缺少 http/https 订阅地址" % label)
-        else:
-            warnings.append("%s：未知平台 %s" % (label, platform or "（空）"))
-    return warnings
-
-
-def validate_user(user: Dict[str, Any], strict_identity: bool = False) -> List[str]:
-    if not isinstance(user, dict):
-        return ["设置.json 顶层必须是对象"]
-    errors = validate_instance(user, "settings.schema.json")
-    errors = errors + _semantic_errors(user)
-    if strict_identity:
-        errors = errors + identity_warnings(user)
-    return errors[:12]
-
-
-def _normalize_full_user(user: Dict[str, Any]) -> Dict[str, Any]:
-    data = migrate_user(user)
-    return deep_merge(_default_user(), data)
-
-
-def load_config(workspace: Path) -> Tuple[Dict[str, Any], str, str]:
-    """Return (config, source, warning). Never overwrites a broken settings file."""
-    defaults = _load_defaults()
-    user_path = settings_path(workspace)
-    if not user_path.exists():
-        return defaults, "defaults", ""
+def _as_int(value: Any, where: str, low: int, high: int) -> int:
+    if isinstance(value, bool):
+        _fail(where, "必须是整数")
     try:
-        user = read_json(user_path)
-        user = _normalize_full_user(user)
-        errors = validate_user(user)
-        if errors:
-            raise ConfigError("；".join(errors[:3]))
-        config = deep_merge(defaults, user_to_default(user))
-        write_json(last_good_settings_path(workspace), default_to_user(config))
-        # Identity gaps are reported, never repaired by resetting the file.
-        issues = identity_warnings(user)
-        warning = ("关注身份不完整：%s" % "；".join(issues[:3])) if issues else ""
-        return config, "settings" if user.get("version") == SETTINGS_VERSION else "migrated", warning
-    except Exception as exc:
-        last_good = last_good_settings_path(workspace)
-        if last_good.exists():
-            try:
-                user = _normalize_full_user(read_json(last_good))
-                errors = validate_user(user)
-                if not errors:
-                    return deep_merge(defaults, user_to_default(user)), "last-good", str(exc)
-            except Exception:
-                pass
-        return defaults, "defaults", "设置.json 无法读取，已使用默认值：%s" % exc
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        _fail(where, "必须是整数（当前 %r）" % (value,))
+    if number < low or number > high:
+        _fail(where, "必须在 %d–%d 之间（当前 %d）" % (low, high, number))
+    return number
 
-
-def save_config(workspace: Path, config: Dict[str, Any]) -> Path:
-    user = default_to_user(config)
-    errors = validate_user(user, strict_identity=True)
-    if errors:
-        raise ConfigError("；".join(errors[:3]))
-    target = settings_path(workspace)
-    atomic_write_text(target, json.dumps(user, ensure_ascii=False, indent=2) + "\n")
-    write_json(last_good_settings_path(workspace), user)
-    return target
-
-
-def settings_version(workspace: Path) -> Optional[int]:
-    """Raw version read from 设置.json; None when absent or unreadable."""
-    path = settings_path(workspace)
-    if not path.exists():
-        return None
-    try:
-        data = read_json(path)
-    except Exception:
-        return None
-    version = data.get("version")
-    return version if isinstance(version, int) else None
-
-
-def _parse_value(value: str, default: Any) -> Any:
-    if isinstance(default, bool):
-        text = str(value).strip().lower()
-        if text in _TRUE_VALUES:
-            return True
-        if text in _FALSE_VALUES:
-            return False
-        raise ConfigError("布尔值只能是 true/false（或 是/否）：%s" % value)
-    if isinstance(default, int):
-        return int(str(value).strip())
-    return str(value).strip()
-
-
-def _normalize_enum(key: str, value: Any) -> Any:
-    spec = _ENUM.get(key)
-    if spec is None:
+def _as_bool(value: Any, where: str) -> bool:
+    if isinstance(value, bool):
         return value
-    return spec[0].get(str(value), value)
+    text = str(value).strip().lower()
+    if text in TRUE_WORDS:
+        return True
+    if text in FALSE_WORDS:
+        return False
+    _fail(where, "必须是 true 或 false（当前 %r）" % (value,))
 
+def _as_time(value: Any, where: str) -> str:
+    text = str(value or "").strip()
+    if not TIME_RE.match(text):
+        _fail(where, "必须是 HH:MM（00:00–23:59，当前 %r）" % (value,))
+    return text
 
-def set_setting(config: Dict[str, Any], key: str, value: str) -> Any:
-    if key not in SETTING_MAP:
-        raise ConfigError("未知设置项：%s" % key)
-    path = SETTING_MAP[key]
-    default = get_nested(config, path, "")
-    parsed = _normalize_enum(key, _parse_value(value, default))
-    set_nested(config, path, parsed)
-    return parsed
+def _as_name(value: Any, where: str, limit: int = MAX_NAME) -> str:
+    text = clean_text(value, limit)
+    if not text:
+        _fail(where, "不能为空")
+    return text
 
+def _as_str(value: Any, default: str = "") -> str:
+    return str(value if value is not None else default)
 
-def unset_setting(config: Dict[str, Any], key: str) -> Any:
-    if key not in SETTING_MAP:
-        raise ConfigError("未知设置项：%s" % key)
-    defaults = _load_defaults()
-    path = SETTING_MAP[key]
-    default = get_nested(defaults, path, "")
-    set_nested(config, path, copy.deepcopy(default))
-    return default
+def _field(where: str, name: str) -> str:
+    return "%s.%s" % (where, name) if where else name
 
-
-def _describe_people(people: List[Dict[str, Any]]) -> str:
-    parts: List[str] = []
-    for person in people[:5]:
-        label = str(person.get("输入") or "")
-        ident = str(person.get("id") or person.get("url") or "")
-        if ident and ident != label:
-            parts.append("%s（%s）" % (label or "未命名", ident))
-        else:
-            parts.append(label or ident or "未命名")
-    return "、".join(parts)
-
-
-def find_people(
-    config: Dict[str, Any],
-    name: str = "",
-    uid: str = "",
-    url: str = "",
-) -> List[Dict[str, Any]]:
-    """Exact identity match: uid, then URL, then display name.
-
-    The name is display-only, so it is consulted only when neither uid nor URL
-    was given; otherwise two people sharing a name would match each other.
-    """
-    name = (name or "").strip()
-    uid = (uid or "").strip()
-    url_key = normalize_url(url) if (url or "").strip() else ""
-    matches: List[Dict[str, Any]] = []
-    for person in config.get("people") or []:
-        if uid:
-            if str(person.get("id") or "") == uid:
-                matches.append(person)
-            continue
-        if url_key:
-            # A space URL may arrive bare, with tracking parameters, or as a
-            # UID-only follow without a url field: compare the parsed UID first.
-            mid = parse_bilibili_mid(url)
-            if mid and str(person.get("id") or "") == mid:
-                matches.append(person)
-                continue
-            candidate = normalize_url(person.get("url") or person.get("输入") or "")
-            if candidate and candidate == url_key:
-                matches.append(person)
-            continue
-        if name and str(person.get("输入") or "") == name:
-            matches.append(person)
-    return matches
-
-
-def _person_identity(person: Dict[str, Any], platform: str) -> str:
-    """One implementation, shared with sources and compose."""
-    return person_identity(
-        platform,
-        str(person.get("id") or ""),
-        str(person.get("url") or person.get("输入") or ""),
-    )
-
-
-def add_person(
-    config: Dict[str, Any],
-    name: str = "",
-    uid: str = "",
-    url: str = "",
-    zone: str = "关注",
-    platform: str = "bilibili",
-) -> Dict[str, Any]:
-    """Add or update one follow, keyed by UID (Bilibili) or URL (RSS).
-
-    Names are display values only: the same name under two UIDs/URLs is two
-    follows, and re-adding an existing identity renames it instead of adding.
-    """
-    name = (name or "").strip()
-    uid = (uid or "").strip()
-    url = (url or "").strip()
-    if platform not in ("bilibili", "rss"):
-        raise ConfigError("平台只能是 bilibili 或 rss")
+def _normalize_person(row: Dict[str, Any], where: str, require_name: bool = True) -> Tuple[Dict[str, Any], str]:
+    platform = str(row.get("platform") or "").strip().lower()
+    if platform not in PLATFORMS:
+        _fail(_field(where, "platform"), "必须是 bilibili 或 rss（当前 %r）" % (row.get("platform"),))
+    enabled = row.get("enabled", True)
+    if not isinstance(enabled, bool):
+        _fail(_field(where, "enabled"), "必须是 true 或 false")
+    name = _as_name(row.get("name"), _field(where, "name")) if require_name else clean_text(row.get("name"), MAX_NAME)
     if platform == "bilibili":
-        if not (name or uid or url):
-            raise ConfigError("至少给一个名字、UID 或主页链接")
-        mid = parse_bilibili_mid(uid or url or name)
-        if not mid:
-            raise ConfigError("B 站关注需要 UID 或空间链接（space.bilibili.com/<mid>）")
-        uid = mid
-        identity = uid
-    else:
-        feed = safe_url(url or name)
-        if not feed:
-            raise ConfigError("RSS 关注需要 http/https 订阅地址（--url）")
-        url = feed
-        identity = normalize_url(feed)
-        if not identity:
-            raise ConfigError("RSS 地址不合法")
-    if len(name) > 120 or len(url) > 2048 or len(zone) > 40:
-        raise ConfigError("名字、链接或分区过长")
-    zones = config.setdefault("zones", ["关注"])
-    if zone not in zones:
-        if len(zones) >= MAX_ZONES:
-            raise ConfigError("分区不能超过 %d 个" % MAX_ZONES)
-        zones.append(zone)
-    people = config.setdefault("people", [])
-    matches = [
-        person
-        for person in people
-        if person.get("平台") == platform and _person_identity(person, platform) == identity
-    ]
-    if matches:
-        person = matches[0]
-        if name:
-            person["输入"] = name
-        person["分区"] = zone
-        person["启用"] = True
-        if url:
-            person["url"] = url
-        return person
-    if len(people) >= MAX_PEOPLE:
-        raise ConfigError("关注对象不能超过 %d 个" % MAX_PEOPLE)
-    person = {"平台": platform, "输入": name or url or uid, "分区": zone, "启用": True}
-    if uid:
-        person["id"] = uid
-    if url:
-        person["url"] = url
-    people.append(person)
-    return person
+        uid = parse_bilibili_mid(row.get("uid")) or parse_bilibili_mid(row.get("url"))
+        if not uid:
+            _fail(_field(where, "uid"), "B 站必须填数字 UID 或空间链接")
+        return {"platform": "bilibili", "name": name or "UP %s" % uid, "uid": uid, "enabled": enabled}, "bilibili:%s" % uid
+    url = str(row.get("url") or "").strip()
+    if not url:
+        _fail(_field(where, "url"), "RSS 必须填订阅地址")
+    if not safe_url(url):
+        _fail(_field(where, "url"), "不是合法的 http/https 地址")
+    if not url.lower().startswith("https://"):
+        _fail(_field(where, "url"), "只支持 https 订阅地址（当前 %r）" % (url[:60],))
+    key = rss_feed_key(url)
+    if not key:
+        _fail(_field(where, "url"), "无法解析订阅地址")
+    return {"platform": "rss", "name": name or key, "url": normalize_url(url), "enabled": enabled}, "rss:%s" % key
 
-
-def remove_person(config: Dict[str, Any], name: str = "", uid: str = "", url: str = "") -> int:
-    """Remove one follow by UID/URL; a name matching several is an error."""
-    if not (name or uid or url):
-        raise ConfigError("请用名称、UID 或订阅地址指定要删除的关注")
-    matches = find_people(config, name=name, uid=uid, url=url)
-    if len(matches) > 1:
-        raise ConfigError(
-            "匹配到 %d 个同名关注，请用 --uid 或 --url 指定：%s"
-            % (len(matches), _describe_people(matches))
-        )
-    if not matches:
-        return 0
-    target = matches[0]
-    people = config.setdefault("people", [])
-    config["people"] = [person for person in people if person is not target]
-    return 1
-
-
-def move_person(
-    config: Dict[str, Any],
-    name: str = "",
-    zone: str = "",
-    uid: str = "",
-    url: str = "",
-) -> bool:
-    """Move one follow to another zone; ambiguous names are an error."""
-    if not zone:
-        raise ConfigError("请给出目标分区")
-    if not (name or uid or url):
-        raise ConfigError("请用名称、UID 或订阅地址指定要移动的关注")
-    matches = find_people(config, name=name, uid=uid, url=url)
-    if len(matches) > 1:
-        raise ConfigError(
-            "匹配到 %d 个同名关注，请用 --uid 或 --url 指定：%s"
-            % (len(matches), _describe_people(matches))
-        )
-    if not matches:
-        return False
-    person = matches[0]
-    person["分区"] = zone
-    zones = config.setdefault("zones", ["关注"])
-    if zone not in zones:
-        if len(zones) >= MAX_ZONES:
-            raise ConfigError("分区不能超过 %d 个" % MAX_ZONES)
-        zones.append(zone)
-    return True
-
-
-def add_zone(config: Dict[str, Any], zone: str) -> bool:
-    zones = config.setdefault("zones", ["关注"])
-    if zone in zones:
-        return False
-    if len(zones) >= MAX_ZONES:
-        raise ConfigError("分区不能超过 %d 个" % MAX_ZONES)
-    zones.append(zone)
-    return True
-
-
-def remove_zone(config: Dict[str, Any], zone: str) -> bool:
-    zones = config.setdefault("zones", ["关注"])
-    if zone == "关注" or zone not in zones:
-        return False
-    zones.remove(zone)
-    for person in config.setdefault("people", []):
-        if person.get("分区") == zone:
-            person["分区"] = "关注"
-    return True
-
-
-def rename_zone(config: Dict[str, Any], old: str, new: str) -> bool:
-    zones = config.setdefault("zones", ["关注"])
-    if old not in zones or not new:
-        return False
-    zones[zones.index(old)] = new
-    for person in config.setdefault("people", []):
-        if person.get("分区") == old:
-            person["分区"] = new
-    return True
-
-
-def import_v2(config: Dict[str, Any], v2_path: Path) -> Tuple[int, int]:
-    """Best-effort import of v2 names. Returns (imported, skipped)."""
-    state_file = v2_path / "state.json"
-    if not state_file.exists():
-        raise ConfigError("找不到 v2 的 state.json：%s" % state_file)
-    state = read_json(state_file)
-    ups = state.get("ups") or {}
-    count = 0
-    skipped = 0
-    for name, info in ups.items():
-        uid = str((info or {}).get("uid") or "")
+def _validate_onboarding(data: Dict[str, Any]) -> Dict[str, Any]:
+    raw = data.get("onboarding") or {}
+    if not isinstance(raw, dict):
+        _fail("onboarding", "必须是对象")
+    onboarding = {
+        "schema_version": 1,
+        "menu_version": _as_int(raw.get("menu_version", 1), "onboarding.menu_version", 1, 99),
+        "seen_at": _as_str(raw.get("seen_at")),
+        "awaiting_choice": bool(raw.get("awaiting_choice", False)),
+        "awaiting_since": _as_str(raw.get("awaiting_since")),
+        "choice": None,
+        "chosen_at": _as_str(raw.get("chosen_at")),
+    }
+    choice = raw.get("choice")
+    if choice is not None:
         try:
-            add_person(config, name=name, uid=uid, zone="关注")
-            count += 1
-        except ConfigError:
-            skipped += 1
-            continue
-    return count, skipped
+            number = int(choice)
+        except (TypeError, ValueError):
+            _fail("onboarding.choice", "必须是 1–8 或 null")
+        if number < 1 or number > 8:
+            _fail("onboarding.choice", "必须是 1–8 或 null")
+        onboarding["choice"] = number
+    return onboarding
+
+def _setting_value(key: str, value: Any, where: str) -> Any:
+    rule = SETTING_RULES[key]
+    if rule[0] == "int":
+        return _as_int(value, where, rule[1], rule[2])
+    if rule[0] == "bool":
+        return _as_bool(value, where)
+    return _as_time(value, where)
+
+def _validate_settings(data: Dict[str, Any]) -> Dict[str, Any]:
+    raw = data.get("settings") or {}
+    if not isinstance(raw, dict):
+        _fail("settings", "必须是对象")
+    settings = dict(DEFAULT_SETTINGS)
+    for key in SETTING_KEYS:
+        settings[key] = _setting_value(key, raw.get(key, settings[key]), "settings.%s" % key)
+    return settings
+
+def _validate_people(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    raw = data.get("people") or []
+    if not isinstance(raw, list):
+        _fail("people", "必须是数组")
+    if len(raw) > MAX_PEOPLE:
+        _fail("people", "关注数不能超过 %d" % MAX_PEOPLE)
+    people: List[Dict[str, Any]] = []
+    seen = set()
+    for index, row in enumerate(raw):
+        where = "people[%d]" % index
+        if not isinstance(row, dict):
+            _fail(where, "必须是对象")
+        entry, identity = _normalize_person(row, where)
+        if identity in seen:
+            _fail(where, "与前面的关注重复（%s）" % identity)
+        seen.add(identity)
+        people.append(entry)
+    return people
+
+def _validate_zones(data: Dict[str, Any], people: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    known = {person_identity_of(person) for person in people}
+    raw = data.get("zones") or []
+    if not isinstance(raw, list):
+        _fail("zones", "必须是数组")
+    if len(raw) > MAX_ZONES:
+        _fail("zones", "分区数不能超过 %d" % MAX_ZONES)
+    zones: List[Dict[str, Any]] = []
+    zone_names = set()
+    for index, row in enumerate(raw):
+        where = "zones[%d]" % index
+        if not isinstance(row, dict):
+            _fail(where, "必须是对象")
+        name = _as_name(row.get("name"), "%s.name" % where, MAX_ZONE_NAME)
+        if name in zone_names:
+            _fail("%s.name" % where, "分区名重复：%s" % name)
+        zone_names.add(name)
+        members_raw = row.get("members") or []
+        if not isinstance(members_raw, list):
+            _fail("%s.members" % where, "必须是数组")
+        members: List[str] = []
+        for member in members_raw:
+            text = str(member or "").strip()
+            if text not in known:
+                _fail("%s.members" % where, "成员不在关注名单里：%s" % (text or "空值"))
+            if text not in members:
+                members.append(text)
+        zones.append({"name": name, "members": members})
+    return zones
+
+def validate_config(data: Any) -> Dict[str, Any]:
+    if not isinstance(data, dict):
+        raise ConfigError("config.json 顶层必须是对象")
+    version = data.get("version", 1)
+    if version != 1:
+        _fail("version", "只支持 1（当前 %r）" % (version,))
+    people = _validate_people(data)
+    return {
+        "version": 1,
+        "onboarding": _validate_onboarding(data),
+        "settings": _validate_settings(data),
+        "people": people,
+        "zones": _validate_zones(data, people),
+    }
+
+def load_config(base: Optional[Path] = None) -> Dict[str, Any]:
+    path = paths.config_path(base)
+    if not path.exists():
+        return default_config()
+    try:
+        raw = paths.read_json(path)
+    except paths.PathError as exc:
+        raise ConfigError("config.json 无法读取：%s" % exc) from exc
+    return validate_config(raw)
+
+def save_config(config: Dict[str, Any], base: Optional[Path] = None) -> Path:
+    return paths.write_json(paths.config_path(base), validate_config(config))
+
+def person_identity_of(person: Dict[str, Any]) -> str:
+    if person.get("platform") == "bilibili":
+        return person_identity("bilibili", person.get("uid"))
+    return person_identity("rss", url=person.get("url"))
+
+def people_by_identity(config: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    index: Dict[str, Dict[str, Any]] = {}
+    for person in config.get("people") or []:
+        identity = person_identity_of(person)
+        if identity and identity not in index:
+            index[identity] = person
+    return index
+
+def find_person(config: Dict[str, Any], identity: str) -> Optional[Dict[str, Any]]:
+    for person in config.get("people") or []:
+        if person_identity_of(person) == identity:
+            return person
+    return None
+
+def person_label(person: Dict[str, Any]) -> str:
+    return str(person.get("name") or "").strip() or str(person.get("uid") or person.get("url") or "")
+
+def _resolve_with_people(people: Dict[str, Dict[str, Any]], text: str) -> str:
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    if raw in people:
+        return raw
+    for candidate in (person_identity("bilibili", raw), person_identity("rss", url=raw), person_identity("bilibili", "", raw)):
+        if candidate and candidate in people:
+            return candidate
+    matches = [identity for identity, person in people.items() if person_label(person) == raw]
+    if len(matches) == 1:
+        return matches[0]
+    if raw.startswith("bilibili:"):
+        mid = parse_bilibili_mid(raw.split(":", 1)[1])
+        candidate = "bilibili:%s" % mid if mid else ""
+        if candidate in people:
+            return candidate
+    return ""
+
+def resolve_person_any(config: Dict[str, Any], text: str, people: Optional[Dict[str, Dict[str, Any]]] = None) -> str:
+    return _resolve_with_people(people_by_identity(config) if people is None else people, text)
+
+def resolve_person(config: Dict[str, Any], platform: str = "", uid: str = "", url: str = "", name: str = "") -> str:
+    people = people_by_identity(config)
+    if platform:
+        identity = person_identity(platform, uid, url)
+        if identity and identity in people:
+            return identity
+        _fail("关注名单", "找不到这个关注（%s）" % (uid or url or platform))
+    if uid:
+        identity = person_identity("bilibili", uid)
+        if identity and identity in people:
+            return identity
+    if url:
+        for candidate in (person_identity("rss", url=url), person_identity("bilibili", "", url)):
+            if candidate and candidate in people:
+                return candidate
+    text = str(name or "").strip()
+    matches = [identity for identity, person in people.items() if person_label(person) == text]
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        _fail("关注名单", "有 %d 个同名关注，请改用 UID 或订阅地址" % len(matches))
+    if ":" in text:
+        if text in people:
+            return text
+        if text.startswith("bilibili:"):
+            mid = parse_bilibili_mid(text.split(":", 1)[1])
+            identity = "bilibili:%s" % mid if mid else ""
+            if identity in people:
+                return identity
+    _fail("关注名单", "找不到这个关注：%s" % (text or "空值"))
+
+def resolve_member(config: Dict[str, Any], member: str, people: Optional[Dict[str, Dict[str, Any]]] = None) -> str:
+    text = str(member or "").strip()
+    if not text:
+        _fail("分区成员", "不能为空")
+    identity = resolve_person_any(config, text, people=people)
+    if identity:
+        return identity
+    return resolve_person(config, name=text)
+
+def add_person(config: Dict[str, Any], platform: str, name: str = "", uid: str = "", url: str = "") -> Dict[str, Any]:
+    row = {"platform": platform, "name": name, "uid": uid, "url": url or uid}
+    entry, identity = _normalize_person(row, "", require_name=False)
+    existing = find_person(config, identity)
+    if existing is not None:
+        if name:
+            existing["name"] = entry["name"]
+        existing["enabled"] = True
+        return {"action": "updated", "identity": identity, "person": dict(existing)}
+    config.setdefault("people", []).append(entry)
+    validate_config(config)
+    info = {"action": "added", "identity": identity, "person": dict(entry)}
+    if len(config["people"]) > limits.MAX_SUBJECTS_PER_RUN:
+        info["notice"] = "当前关注数 %d 超过单次抓取上限 %d，抓取会按名单轮转分批进行" % (len(config["people"]), limits.MAX_SUBJECTS_PER_RUN)
+    return info
+
+def remove_person(config: Dict[str, Any], identity: str) -> Dict[str, Any]:
+    people = config.get("people") or []
+    remaining = [person for person in people if person_identity_of(person) != identity]
+    if len(remaining) == len(people):
+        _fail("关注名单", "找不到这个关注：%s" % identity)
+    config["people"] = remaining
+    dropped = 0
+    for zone in config.get("zones") or []:
+        members = zone.get("members") or []
+        kept = [member for member in members if member != identity]
+        if len(kept) != len(members):
+            dropped += 1
+            zone["members"] = kept
+    return {"action": "removed", "identity": identity, "zones_updated": dropped}
+
+def set_person_enabled(config: Dict[str, Any], identity: str, enabled: bool) -> Dict[str, Any]:
+    person = find_person(config, identity)
+    if person is None:
+        _fail("关注名单", "找不到这个关注：%s" % identity)
+    person["enabled"] = bool(enabled)
+    return {"action": "enabled" if enabled else "disabled", "identity": identity}
+
+def add_zone(config: Dict[str, Any], name: str, members: Optional[List[str]] = None) -> Dict[str, Any]:
+    label = clean_text(name, MAX_ZONE_NAME)
+    if not label:
+        _fail("分区名", "不能为空")
+    for zone in config.get("zones") or []:
+        if zone.get("name") == label:
+            _fail("分区名", "已存在：%s" % label)
+    config.setdefault("zones", []).append({"name": label, "members": []})
+    people = people_by_identity(config)
+    resolved = [resolve_member(config, member, people=people) for member in members or []]
+    zone = find_zone(config, label)
+    for identity in resolved:
+        if identity not in zone["members"]:
+            zone["members"].append(identity)
+    validate_config(config)
+    return {"action": "zone-added", "zone": label, "members": resolved}
+
+def rename_zone(config: Dict[str, Any], old: str, new: str) -> Dict[str, Any]:
+    label = clean_text(new, MAX_ZONE_NAME)
+    if not label:
+        _fail("分区名", "不能为空")
+    target = find_zone(config, old)
+    for zone in config.get("zones") or []:
+        if zone is not target and zone.get("name") == label:
+            _fail("分区名", "已存在：%s" % label)
+    previous = target["name"]
+    target["name"] = label
+    validate_config(config)
+    return {"action": "zone-renamed", "from": previous, "to": label}
+
+def find_zone(config: Dict[str, Any], name: str) -> Dict[str, Any]:
+    text = str(name or "").strip()
+    for zone in config.get("zones") or []:
+        if zone.get("name") == text:
+            return zone
+    _fail("分区", "找不到：%s" % (text or "空值"))
+
+def remove_zone(config: Dict[str, Any], name: str) -> Dict[str, Any]:
+    target = find_zone(config, name)
+    config["zones"] = [zone for zone in config.get("zones") or [] if zone is not target]
+    return {"action": "zone-removed", "zone": target["name"]}
+
+def assign_zone(config: Dict[str, Any], zone_name: str, members: Any) -> Dict[str, Any]:
+    zone = find_zone(config, zone_name)
+    people = people_by_identity(config)
+    added = []
+    for member in members if isinstance(members, list) else [members]:
+        identity = resolve_member(config, member, people=people)
+        if identity not in zone["members"]:
+            zone["members"].append(identity)
+            added.append(identity)
+    validate_config(config)
+    return {"action": "zone-assigned", "zone": zone["name"], "added": added}
+
+def unassign_zone(config: Dict[str, Any], zone_name: str, members: Any) -> Dict[str, Any]:
+    zone = find_zone(config, zone_name)
+    people = people_by_identity(config)
+    removed = []
+    for member in members if isinstance(members, list) else [members]:
+        identity = resolve_member(config, member, people=people)
+        if identity in zone["members"]:
+            zone["members"] = [item for item in zone["members"] if item != identity]
+            removed.append(identity)
+    return {"action": "zone-unassigned", "zone": zone["name"], "removed": removed}
+
+def set_setting(config: Dict[str, Any], key: str, value: Any) -> Dict[str, Any]:
+    name = str(key or "").strip()
+    if name not in SETTING_RULES:
+        _fail("设置项", "未知键：%s（可用：%s）" % (name or "空值", "、".join(SETTING_KEYS)))
+    settings = config.setdefault("settings", dict(DEFAULT_SETTINGS))
+    settings[name] = _setting_value(name, value, "settings.%s" % name)
+    validate_config(config)
+    return {"action": "setting-set", "key": name, "value": settings[name]}
+
+def mark_seen(config: Dict[str, Any], awaiting_choice: bool = False, menu_version: int = 1) -> Dict[str, Any]:
+    onboarding = config.setdefault("onboarding", default_config()["onboarding"])
+    onboarding["schema_version"] = 1
+    onboarding["menu_version"] = int(menu_version)
+    if not onboarding.get("seen_at"):
+        onboarding["seen_at"] = now_iso()
+    # 每次开场都重新武装：旧逻辑"已有 choice 就不再武装"会让老用户直接跳过菜单，
+    # 菜单闸门形同虚设。过期时间由 needs_choice 负责，超时后放行以免卡死定时任务。
+    onboarding["awaiting_choice"] = bool(awaiting_choice)
+    onboarding["awaiting_since"] = now_iso() if awaiting_choice else ""
+    return onboarding
+
+def choose(config: Dict[str, Any], choice: Any, menu_version: int = 1) -> Dict[str, Any]:
+    try:
+        number = int(choice)
+    except (TypeError, ValueError):
+        _fail("菜单编号", "必须是 1–8（0 等同 8，展开全部）")
+    if number == 0:
+        number = 8
+    if number < 1 or number > 8:
+        _fail("菜单编号", "必须是 1–8（0 等同 8，展开全部）")
+    onboarding = config.setdefault("onboarding", default_config()["onboarding"])
+    onboarding["schema_version"] = 1
+    onboarding["menu_version"] = int(menu_version)
+    if not onboarding.get("seen_at"):
+        onboarding["seen_at"] = now_iso()
+    onboarding.update({"awaiting_choice": False, "awaiting_since": "", "choice": number, "chosen_at": now_iso()})
+    return onboarding
+
+def is_onboarded(config: Dict[str, Any]) -> bool:
+    onboarding = config.get("onboarding") or {}
+    return bool(onboarding.get("seen_at")) and int(onboarding.get("menu_version") or 0) >= 1
+
+def needs_choice(config: Dict[str, Any]) -> bool:
+    onboarding = config.get("onboarding") or {}
+    if not onboarding.get("seen_at") or not onboarding.get("awaiting_choice"):
+        return False
+    started = safe_timestamp(onboarding.get("awaiting_since"))
+    if not started:
+        # 老配置没有时间戳：按已过期处理，避免定时任务被永久拦住。
+        return False
+    return (time.time() - started) < limits.GATE_TTL_MINUTES * 60
+
+def enabled_people(config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [person for person in config.get("people") or [] if person.get("enabled", True)]

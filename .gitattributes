@@ -1,3 +1,12 @@
-# 发布清单 manifest.json 的 sha256 按原始字节计算，禁止 Git 转换换行符，
-# 否则在不同平台检出后哈希不一致，doctor check / CI 会失败。
-* -text
+* text=auto eol=lf
+manifest.json text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.xml text eol=lf
+*.txt text eol=lf

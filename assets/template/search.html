@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>全库搜索 · 每日社媒简报</title>
+<style>
+{{STYLE}}
+</style>
+</head><body>
+<div class="wrap">
+<header class="head">
+<p class="kicker">SEARCH</p>
+<div class="headline"><h1>全库搜索</h1><button type="button" id="theme-toggle" class="ghost" aria-label="切换外观" title="切换外观">外观：自动</button></div>
+<p class="dateline"><span>{{RANGE_LABEL}}</span><span class="dot">·</span><span>{{META}}</span></p>
+{{BACKLINK}}
+</header>
+<div class="searchbar">
+<label class="sr-only" for="q">搜索全部简报</label>
+<input id="q" type="search" placeholder="搜索标题 / 摘要 / 作者 / 来源 / 分区" autocomplete="off" spellcheck="false" autofocus>
+<div class="colswitch" data-layout-group="search" role="group" aria-label="搜索结果每行列数"></div>
+<span id="q-count" class="qcount" aria-live="polite"></span>
+</div>
+<main id="results" class="results"></main>
+<p id="empty" class="empty" hidden>没有匹配的内容。</p>
+<footer class="foot">{{FOOTER}}</footer>
+</div>
+<script id="dailybrief-data" type="application/json">{{DATA}}</script>
+<script>
+{{UI_JS}}
+</script>
+<script>
+{{SEARCH_JS}}
+</script>
+</body></html>

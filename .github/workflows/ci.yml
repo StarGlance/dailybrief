@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  check:
+    name: ${{ matrix.os }} · Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.8", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests (offline)
+        run: python tests/run_tests.py
+      - name: Check manifest drift
+        run: |
+          python tools/build_manifest.py
+          git diff --exit-code -- manifest.json
+      - name: Doctor check
+        run: python scripts/cli.py doctor check
+      - name: Read VERSION
+        id: version
+        shell: python
+        run: |
+          import os
+          import pathlib
+          version = pathlib.Path("VERSION").read_text(encoding="utf-8").strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("version=%s\n" % version)
+      - name: Pack and verify release zip
+        run: |
+          python tools/pack.py --out dist/dailybrief-${{ steps.version.outputs.version }}.zip --tag v${{ steps.version.outputs.version }}
+          python tools/verify_release.py --zip dist/dailybrief-${{ steps.version.outputs.version }}.zip --tag v${{ steps.version.outputs.version }}
+      - name: Upload release zip artifact
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dailybrief-release-zip
+          path: dist/dailybrief-*.zip

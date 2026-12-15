@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{PAGE_TITLE}}</title>
+<style>
+{{STYLE}}
+</style>
+</head><body>
+<div class="wrap">
+<header class="head">
+<p class="kicker">DAILY BRIEF</p>
+<div class="headline"><h1>每日社媒简报</h1><button type="button" id="theme-toggle" class="ghost" aria-label="切换外观" title="切换外观">外观：自动</button></div>
+<p class="dateline"><time datetime="{{DATE}}">{{DATE_LABEL}}</time><span class="dot">·</span><span>{{META}}</span></p>
+<div class="status">{{STATUS}}</div>
+</header>
+<div class="searchbar">
+<label class="sr-only" for="q">搜索本页</label>
+<input id="q" type="search" placeholder="搜索本页：标题 / 摘要 / 作者 / 分区" autocomplete="off" spellcheck="false">
+<div class="colswitch" data-layout-group="hot" role="group" aria-label="热榜每行条数"></div>
+<div class="colswitch" data-layout-group="follow" role="group" aria-label="关注每行数量"></div>
+<span id="q-count" class="qcount" aria-live="polite"></span>
+</div>
+{{TOC}}
+<main id="content">
+{{CONTENT}}
+</main>
+<p id="noresult" class="empty" hidden>没有匹配的条目。</p>
+<footer class="foot">{{FOOTER}}</footer>
+</div>
+<button type="button" id="to-top" class="totop" hidden aria-label="回到顶部" title="回到顶部">↑</button>
+<script id="dailybrief-data" type="application/json">{{DATA}}</script>
+<script>
+{{UI_JS}}
+</script>
+<script>
+{{APP_JS}}
+</script>
+</body></html>

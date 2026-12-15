@@ -1,7 +1,8 @@
+# 与另一份 agent yaml 保持同源，改动请同步（见 test_docs.test_agent_manifests_shared_interface）。
 interface:
-  display_name: "信息总结"
-  short_description: "日报、B 站封面、关注提醒、筛选内容与 7 天回看，生成单文件 HTML"
-  default_prompt: "使用 $news-summary 打开信息总结菜单（读取 references/menu.md，逐项原样输出，每项之间保留空行，然后停住等待选择）"
+  display_name: "每日社媒简报"
+  short_description: "抖音热榜、B 站 UP 与 RSS 的每日简报：按人成块、自定义分区、NEW 角标、日期页与全库搜索，生成离线网页"
+  default_prompt: "使用 $dailybrief 打开菜单（读取 references/menu.md，逐项原样输出，每项之间保留空行），然后运行 entry --mark-only 并停住等待用户回 1–8"
 
 policy:
   allow_implicit_invocation: true

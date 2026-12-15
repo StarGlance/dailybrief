@@ -1,81 +1,69 @@
-"""Regenerate manifest.json (production file list + SHA-256 + bytes)."""
+#!/usr/bin/env python3
+"""Generate manifest.json: version + sha256 for every production file."""
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import sys
-from datetime import date
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
-ROOT = Path(__file__).resolve().parent.parent
-# Runtime files only: release files (README, CHANGELOG, SECURITY, tools/,
-# .github/, examples/, tests/) are shipped but never listed.
-PRODUCTION_DIRS = ("agents", "assets", "references", "scripts")
-PRODUCTION_FILES = ("LICENSE", "SKILL.md", "VERSION")
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+INCLUDE_DIRS = ("scripts", "assets/template", "references", "agents")
+INCLUDE_FILES = ("SKILL.md", "README.md", "CHANGELOG.md", "SECURITY.md", "LICENSE", "VERSION")
+SKIP_PARTS = ("__pycache__",)
+SKIP_SUFFIX = (".pyc", ".pyo")
 
 
-def production_files(root: Path) -> List[Path]:
-    found: List[Path] = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def collect() -> List[Path]:
+    rows: List[Path] = []
+    for name in INCLUDE_DIRS:
+        folder = SKILL_ROOT / name
+        if not folder.is_dir():
             continue
-        parts = path.relative_to(root).parts
-        if any(part == "__pycache__" or part.startswith(".") for part in parts):
-            continue
-        if len(parts) > 1 and parts[0] in PRODUCTION_DIRS:
-            found.append(path)
-        elif len(parts) == 1 and parts[0] in PRODUCTION_FILES:
-            found.append(path)
-    return found
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file():
+                continue
+            if any(part in SKIP_PARTS for part in path.parts):
+                continue
+            if path.suffix in SKIP_SUFFIX:
+                continue
+            rows.append(path)
+    for name in INCLUDE_FILES:
+        path = SKILL_ROOT / name
+        if path.is_file():
+            rows.append(path)
+    return rows
 
 
-def build(root: Path, generated_at: str = "") -> Dict[str, object]:
-    version = (root / "VERSION").read_text(encoding="utf-8").strip()
+def main() -> int:
+    version = (SKILL_ROOT / "VERSION").read_text(encoding="utf-8").strip()
     files = []
-    for path in production_files(root):
-        data = path.read_bytes()
-        files.append(
-            {
-                "path": path.relative_to(root).as_posix(),
-                "sha256": hashlib.sha256(data).hexdigest(),
-                "bytes": len(data),
-            }
-        )
-    manifest = {
-        "name": "news-summary",
-        "display_name": "信息总结",
+    for path in sorted(collect()):
+        rel = path.relative_to(SKILL_ROOT).as_posix()
+        files.append({"path": rel, "sha256": sha256(path), "bytes": path.stat().st_size})
+    manifest: Dict[str, Any] = {
+        "name": "dailybrief",
         "version": version,
-        "license": "MIT",
-        "author": "StarGlance",
-        "python": ">=3.8",
-        "generated_at": generated_at or date.today().isoformat(),
         "file_count": len(files),
         "files": files,
     }
-    (root / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    return manifest
-
-
-def main(argv: List[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="重建 manifest.json")
-    parser.add_argument("--root", default=str(ROOT))
-    parser.add_argument("--date", default="", help="generated_at 覆盖值，默认今天")
-    args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
-    root = Path(args.root).expanduser().resolve()
-    if not (root / "VERSION").is_file():
-        print("找不到 VERSION：%s" % root, file=sys.stderr)
-        return 2
-    manifest = build(root, args.date)
-    print(
-        "manifest=%s files=%d version=%s"
-        % (root / "manifest.json", manifest["file_count"], manifest["version"])
-    )
+    target = SKILL_ROOT / "manifest.json"
+    # Explicit LF: a Windows CRLF write would break manifest hash checks.
+    text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    with target.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    print("manifest.json: %d 个文件，版本 %s" % (len(files), version))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
