@@ -87,7 +87,8 @@ class ReleaseTest(support.SkillTest):
         mp = self.root / 'manifest.json'
         m = json.loads(mp.read_text(encoding='utf-8'))
         [r for r in m['files'] if r['path'] == 'SKILL.md'][0]['sha256'] = '0' * 64
-        mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+        with mp.open('w', encoding='utf-8', newline='\n') as handle:
+            handle.write(json.dumps(m, ensure_ascii=False, indent=2) + '\n')
         _, _, err = self._pack(expect=2)
         self.assertIn('SKILL.md', err)
         self.assertFalse(self.zip_path.exists())
@@ -171,7 +172,8 @@ class ReleaseTest(support.SkillTest):
         mp = self.root / 'manifest.json'
         m = json.loads(mp.read_text(encoding='utf-8'))
         m['file_count'] = 1
-        mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+        with mp.open('w', encoding='utf-8', newline='\n') as handle:
+            handle.write(json.dumps(m, ensure_ascii=False, indent=2) + '\n')
         self.assertIn('file_count', self._verify(expect=1)[1])
     def test_manifest_is_lf_and_stable(self):
         before = (self.root / 'manifest.json').read_bytes()

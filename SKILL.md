@@ -5,7 +5,7 @@ description: 生成可离线打开的单文件网页简报（每日社媒简报 
 license: MIT
 compatibility: Requires Python 3.8+ standard library; HTTPS network access for fetch only.
 metadata:
-  version: "7.0.0"
+  version: "7.0.1"
   author: "StarGlance"
 ---
 # 每日社媒简报

@@ -1,6 +1,6 @@
 {
   "name": "dailybrief",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "file_count": 38,
   "files": [
     {
@@ -45,8 +45,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "e85ca4eff11585fb0482868a1c425295a310df0d69c9f33ca95b67311487a597",
-      "bytes": 32440
+      "sha256": "f0793b641c5e3c717fa87e254760c38b2aba19022bc32c8057d7c4f4e088ce3c",
+      "bytes": 33394
     },
     {
       "path": "LICENSE",
@@ -80,7 +80,7 @@
     },
     {
       "path": "scripts/cli.py",
-      "sha256": "6e6b9ed60d4f137094be0acdf719e4a3d46e94688088beb641147c98920c91d4",
+      "sha256": "b83ab08679c73f6f6fae3651521e9af0d34258a319db8d893e0e3c1d24c78190",
       "bytes": 6237
     },
     {
@@ -150,7 +150,7 @@
     },
     {
       "path": "scripts/safe_http.py",
-      "sha256": "fc78b35f6c69311a6a8a65356a157ca8f63d38364e7ec9f2ec9b148ded5c1da6",
+      "sha256": "15af1d3991f2fe4fbb7635a7f02a629e75237af75a7679c22480a89455abf1f7",
       "bytes": 8823
     },
     {
@@ -185,12 +185,12 @@
     },
     {
       "path": "SKILL.md",
-      "sha256": "aff1c23508c87c3754c06f1cf50ac9fb5542f4ecfdd7405c5059a2ad094347d2",
+      "sha256": "84918ff5aeb7efb175d8f64510fd3250b018f3c38a7d0d4d14803782e9b64bc5",
       "bytes": 7331
     },
     {
       "path": "VERSION",
-      "sha256": "746472de66b936ac885ca6d6e68058242b4e909e3260c6317f3ec719f78f76cc",
+      "sha256": "318630f32c0dac5c715d91aecff9c07b2ce055b792ccb015a815cb013ea80fc6",
       "bytes": 6
     }
   ]

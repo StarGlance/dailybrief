@@ -10,7 +10,7 @@ class DocsTest(unittest.TestCase):
         return (self.root / rel).read_text(encoding='utf-8')
     def test_version_files_agree(self):
         v = self._r('VERSION').strip()
-        self.assertEqual(v, '7.0.0')
+        self.assertEqual(v, '7.0.1')
         self.assertIn('version: "%s"' % v, self._r('SKILL.md'))
         self.assertIn('dailybrief/%s' % v, self._r('scripts/safe_http.py'))
         self.assertIn(v, self._r('scripts/cli.py'))
@@ -148,7 +148,7 @@ class DocsTest(unittest.TestCase):
         for path in (ci, ignore_path, attrs_path):
             self.assertTrue(path.is_file(), path)
         ci_text = ci.read_text(encoding='utf-8')
-        for os_name in ('ubuntu-latest', 'windows-latest', 'macos-latest'):
+        for os_name in ('ubuntu-24.04', 'ubuntu-26.04', 'windows-latest', 'macos-15-intel'):
             self.assertIn(os_name, ci_text)
         for py in ('3.8', '3.12'):
             self.assertIn(py, ci_text)

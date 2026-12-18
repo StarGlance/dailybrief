@@ -1,5 +1,17 @@
 # 变更记录
 
+## 7.0.1 — 2026-12-18
+
+CI 与构建修复版；产品功能与 7.0.0 一致，CLI 命令/参数/JSON 字段/错误码/退出码、config.json 与快照 schema 均不变。
+
+### 修复
+
+- CI 矩阵改为显式 os × Python 配对（ubuntu-24.04 + 3.8、ubuntu-26.04 + 3.12、windows-latest + 3.8/3.12、macos-15-intel + 3.8/3.12），修复 ubuntu-latest 升至 26.04 后无 Python 3.8 构建、macOS arm64 runner 容量不足导致 job 被取消的问题。
+- tools/build_manifest.py 按相对 POSIX 路径（小写优先）排序，确保 Windows/Linux/macOS 生成的 manifest.json 逐字节一致，消除 Linux/macOS 上的 manifest 漂移。
+- tests/test_release.py 改用 open(..., newline='\n') 写回 manifest，兼容 Python 3.8 并保持 LF 换行。
+- tests/test_docs.py 同步 CI runner 标签断言。
+- 版本号升至 7.0.1（VERSION、SKILL.md、safe_http.USER_AGENT、cli.DESCRIPTION、manifest.json、tests/test_docs.py 一致）。
+
 ## 7.0.0 — 2026-12-15
 
 正式版：安全修复（模板单遍渲染、图片魔数校验、safe_http 单请求绝对超时）、GitHub CI/仓库文件与全新中英双语 README；版本号升至 7.0.0。CLI 命令/参数/JSON 字段/错误码/退出码、config.json 与快照 schema 与 beta.10 一致。

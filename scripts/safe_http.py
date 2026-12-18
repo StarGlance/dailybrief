@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import quote, urljoin, urlsplit
 
-USER_AGENT = "dailybrief/7.0.0"
+USER_AGENT = "dailybrief/7.0.1"
 MAX_REDIRECTS = 3
 MAX_BYTES = 8 * 1024 * 1024
 DEFAULT_TIMEOUT = 12

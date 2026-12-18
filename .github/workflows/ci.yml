@@ -19,8 +19,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.8", "3.12"]
+        # Explicit pairs: Python 3.8 has no build for Ubuntu 26.04, and the
+        # macOS arm64 hosted runners are capacity constrained, so use the
+        # Intel (x64) macOS runner for both Python versions.
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.8"
+          - os: ubuntu-26.04
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.8"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: macos-15-intel
+            python-version: "3.8"
+          - os: macos-15-intel
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,7 +62,7 @@ jobs:
           python tools/pack.py --out dist/dailybrief-${{ steps.version.outputs.version }}.zip --tag v${{ steps.version.outputs.version }}
           python tools/verify_release.py --zip dist/dailybrief-${{ steps.version.outputs.version }}.zip --tag v${{ steps.version.outputs.version }}
       - name: Upload release zip artifact
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        if: matrix.os == 'ubuntu-26.04' && matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
           name: dailybrief-release-zip

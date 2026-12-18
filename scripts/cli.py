@@ -21,7 +21,7 @@ import search as search_mod
 from commands import CliError, EXIT_ERROR, EXIT_OK, emit_json
 from models import TimeError
 
-DESCRIPTION = "dailybrief 7.0.0 · 每日社媒简报"
+DESCRIPTION = "dailybrief 7.0.1 · 每日社媒简报"
 
 _ERROR_CODE_MAP = (
     (CliError, "E_GATE"),

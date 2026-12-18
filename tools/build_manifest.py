@@ -6,7 +6,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 INCLUDE_DIRS = ("scripts", "assets/template", "references", "agents")
@@ -44,10 +44,21 @@ def collect() -> List[Path]:
     return rows
 
 
+def sort_key(path: Path) -> Tuple[str, str]:
+    """Platform-independent order for manifest entries.
+
+    Path objects compare case-insensitively on Windows but case-sensitively
+    on Linux/macOS. Sort by the relative POSIX path instead so every runner
+    writes a byte-identical manifest.json.
+    """
+    rel = path.relative_to(SKILL_ROOT).as_posix()
+    return (rel.lower(), rel)
+
+
 def main() -> int:
     version = (SKILL_ROOT / "VERSION").read_text(encoding="utf-8").strip()
     files = []
-    for path in sorted(collect()):
+    for path in sorted(collect(), key=sort_key):
         rel = path.relative_to(SKILL_ROOT).as_posix()
         files.append({"path": rel, "sha256": sha256(path), "bytes": path.stat().st_size})
     manifest: Dict[str, Any] = {
