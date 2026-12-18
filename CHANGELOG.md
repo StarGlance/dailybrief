@@ -10,6 +10,7 @@ CI 与构建修复版；产品功能与 7.0.0 一致，CLI 命令/参数/JSON �
 - tools/build_manifest.py 按相对 POSIX 路径（小写优先）排序，确保 Windows/Linux/macOS 生成的 manifest.json 逐字节一致，消除 Linux/macOS 上的 manifest 漂移。
 - tests/test_release.py 改用 open(..., newline='\n') 写回 manifest，兼容 Python 3.8 并保持 LF 换行。
 - tests/test_docs.py 同步 CI runner 标签断言。
+- tests/test_e2e.py 在重复抓取测试中固定 models.now_iso，消除抖音热榜无发布时间条目跨秒写新快照导致的偶发失败。
 - 版本号升至 7.0.1（VERSION、SKILL.md、safe_http.USER_AGENT、cli.DESCRIPTION、manifest.json、tests/test_docs.py 一致）。
 
 ## 7.0.0 — 2026-12-15

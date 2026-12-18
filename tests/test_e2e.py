@@ -155,11 +155,16 @@ class EndToEndTest(support.SkillTest):
         self.assertEqual(second['sequence'], 2)
         self.assertEqual((first['name'], second['name']), ('%s-第1期.html' % self.stamp[:10], '%s-第2期.html' % self.stamp[:10]))
     def test_new_badge_and_repeat_overwrite(self):
-        fetch = self.mods['fetch']
         database = self.mods['database']
-        first = self._fetch()
-        snapshots_before = len(database.scan_snapshots(self.root))
-        second = self._fetch()
+        models = self.mods['models']
+        original_now = models.now_iso
+        models.now_iso = lambda: self.stamp
+        try:
+            first = self._fetch()
+            snapshots_before = len(database.scan_snapshots(self.root))
+            second = self._fetch()
+        finally:
+            models.now_iso = original_now
         self.assertEqual(len(database.scan_snapshots(self.root)), snapshots_before)
         self.assertTrue(second['overwritten'] >= 3, second)
         self.assertEqual(first['written'], second['written'])
