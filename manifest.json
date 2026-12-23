@@ -50,8 +50,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "16ddbd857c042c933f31067910cb3ec5010513f1176e395ef1374264d59e0800",
-      "bytes": 45530
+      "sha256": "7cfdcac38f3529337465723c8df8619a2d679fb3ba24dd95ded68fb5489b9ea0",
+      "bytes": 45801
     },
     {
       "path": "docs/adr/0001-layered-architecture.md",
@@ -130,18 +130,18 @@
     },
     {
       "path": "requirements-dev.lock",
-      "sha256": "20933b8d4fe1e0d7e21445f4707035a57861e61a04de5fff02e6dcb286e45b38",
-      "bytes": 38982
+      "sha256": "1ea3fcf78f7e3ec62d3a92f53872e997d06f0dee39a8e8cb6eb0f5bf9495e7e6",
+      "bytes": 39199
     },
     {
       "path": "requirements-image.lock",
-      "sha256": "695718a73689e1402ae00292c044fc94901ca932322d6ecbf406eadfc5ffdc4a",
-      "bytes": 20456
+      "sha256": "f2283cee6c69bbac15291b83e1d6dfbd0ed4139a1fb17c0fed4aad3dd2bccf68",
+      "bytes": 20673
     },
     {
       "path": "requirements.lock",
-      "sha256": "92f0d031089e33021db26f4677f625c8607fb173e9af7ec2af7ea7ee741a9318",
-      "bytes": 13638
+      "sha256": "d155f6561054dc87b304aa450da875d89e9cc7a4993260ed0a6565f055de74bb",
+      "bytes": 13855
     },
     {
       "path": "schemas/cache.schema.json",
