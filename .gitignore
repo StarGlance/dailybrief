@@ -11,6 +11,8 @@ dist/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.venv/
+venv/
 
 # 系统垃圾文件
 .DS_Store
