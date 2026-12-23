@@ -42,7 +42,7 @@ jobs:
       - name: Install locked dev dependencies
         run: python -m pip install -r requirements-dev.lock
       - name: Run unit tests (offline)
-        run: python tests/run_tests.py
+        run: python tests/run_tests.py -p no:cacheprovider
       - name: Check manifest drift
         run: |
           python tools/build_manifest.py
