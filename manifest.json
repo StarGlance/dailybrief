@@ -50,8 +50,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "7cfdcac38f3529337465723c8df8619a2d679fb3ba24dd95ded68fb5489b9ea0",
-      "bytes": 45801
+      "sha256": "1ca8c4dba79c68a47ff712061e9a2dce233e44c2155883135f8c98563e8e1821",
+      "bytes": 45960
     },
     {
       "path": "docs/adr/0001-layered-architecture.md",
@@ -670,8 +670,8 @@
     },
     {
       "path": "tests/unit/test_adapters_security.py",
-      "sha256": "232df6b7a3e4b088dc4d18ebf03d3df39aaa96f7389548334916b684eb284486",
-      "bytes": 23926
+      "sha256": "ad88166e57c2d0c476a11ee63b0a965ef3c0879239d8b663f4d38728a002dd49",
+      "bytes": 24132
     },
     {
       "path": "tests/unit/test_domain_core.py",

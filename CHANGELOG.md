@@ -8,6 +8,7 @@
 
 - 所有版本号统一为 8.0.0：`VERSION`、`manifest.json`、`pyproject.toml`、`SKILL.md`、`scripts/shared/constants.py` 的 USER_AGENT、`scripts/cli.py` DESCRIPTION、`SECURITY.md` / `references/manual.md` / `references/maintain.md` / `docs/porting-invariants-v701.md`、ADR 状态与测试断言；发布包文件名去 beta 后缀（`dailybrief-8.0.0.zip`，tag `v8.0.0`）。
 - README 对齐 v7.0.1 的中英双语结构、核心卖点与使用指南风格，仅按 v8 事实做最小更新：Python 3.11+ 与 `requirements.lock` 安装（Pillow 可选，`requirements-image.lock`）、v8 的 14 个顶层命令（`menu` / `web-read` / `render` / `check` / `run` 示例）、单文件产物体积口径（通常数百 KB 至约 2 MB，硬上限 4 MB），并补充开发者离线测试与发布校验命令。
+- 修正 `test_time_parsing_helpers` 对 +08 时区的硬编码，改为按运行环境本地时区换算出预期日期，兼容 GitHub Actions UTC runner。
 - 三份依赖锁文件（`requirements.lock` / `requirements-image.lock` / `requirements-dev.lock`）补齐 Windows 下 click 的依赖 `colorama==0.4.6`（含 PyPI 哈希与 `platform_system == "Windows"` 标记），修复 Windows 上哈希校验模式安装报错。
 - 发布工具排除仓库专用 `.github/` 与 `.gitignore`（与 design-notes 中「Git/CI 另行添加且不入 manifest」的约定一致），仓库根目录带 CI 配置时 `build_manifest.py`、`pack.py` 与 `verify_release.py` 仍产出与校验 141 文件的发布包。
 - 本发布包不包含 `config.json`、`database/`、`result/`、日志、缓存或密钥；未自行打 tag、push 或创建 GitHub Release。CLI 命令/参数/JSON 字段/错误码/退出码、config.json 与快照 schema 与 8.0.0beta3 一致。

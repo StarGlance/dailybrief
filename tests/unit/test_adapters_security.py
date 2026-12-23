@@ -487,7 +487,9 @@ def test_time_parsing_helpers():
     assert parse_iso_strict("2026-06-10T08:00:00+08:00").isoformat() == "2026-06-10T08:00:00+08:00"
     assert safe_timestamp("2026-06-10T08:00:00+08:00") > 0
     assert safe_timestamp("bad") == 0 and safe_timestamp("") == 0 and safe_timestamp(None) == 0
-    assert local_date_of("2026-06-09T16:30:00+00:00") == "2026-06-10"
+    # 以本机时区换算日期（CI runner 多为 UTC，不能硬编码 +08 结果）
+    expected_local_date = datetime.fromisoformat("2026-06-09T16:30:00+00:00").astimezone().date().isoformat()
+    assert local_date_of("2026-06-09T16:30:00+00:00") == expected_local_date
     # 无时区的 ISO 会按本机时区补齐；空串/坏串必须拒绝
     assert parse_iso_strict("2026-06-10T08:00:00").tzinfo is not None
     for bad in ("", "not-a-date", "2026-13-01T00:00:00+08:00", "2026-06-10T25:00:00+08:00"):
