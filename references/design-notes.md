@@ -1,6 +1,32 @@
 # 设计备忘（已定取舍）
 
-> 每条：决策 / 理由 / 重审条件；均为有意取舍。
+> 每条：决策 / 理由 / 重审条件；均为有意取舍。以下 14–18 为 v8.0.0 新增取舍，1–13 沿用 v7 冻结决策。
+
+## 14. 分层架构与依赖方向
+- 决策：`domain`（纯规则）/ `ports`（协议）/ `adapters`（实现）/ `usecases`（编排）/ `commands`（Click 薄壳）/ `presentation`（只读视图）六块，依赖单向 `commands → usecases → domain / ports ← adapters`。
+- 理由：v7 单文件脚本靠约定与测试维系边界，改动一处易牵连抓取/提交/渲染；v8 要把「契约、恢复、可验证性」放在边界上，同时保持磁盘格式与页面字节级不变。
+- 重审条件：层数成为机械负担或出现跨层环依赖时合并薄层；不得让 `presentation` 读库或联网。
+
+## 15. 通用库「只适配、不重写」
+- 决策：click（CLI）、urllib3（唯一 HTTP 出口）、tenacity（重试）、feedparser + defusedxml（订阅解析）、filelock（锁）、jsonschema（写入校验）、Pillow（可选图片）一律经薄适配器接入（`adapters/*`），不在业务层直接散落库调用；SSRF 安全策略、来源 Schema、字段映射与错误映射由 domain/ports/适配器自持。
+- 理由：把安全边界（HTTPS-only、公网校验、钉扎、逐跳复验、大小/深度上限）握在自己手里，同时复用成熟库的协议实现与重试/退避细节。
+- 重审条件：库的默认行为与安全策略冲突（如自动重定向、自动解压、外部实体）时必须继续用适配器覆盖；不得 fork 或 monkey-patch 库。
+
+## 16. staging + 基线 + commit journal
+- 决策：抓取产物先写 `database/staging/<run_id>/`（web/diff/batch/media/commit），TTL 30 分钟；`web-read` 记录配置 sha256 与 store baseline，`diff`/`update` 发现变化即 `E_RUN_STALE`；`update` 通过 journal 四阶段（prepared/applying/data_committed/committed）幂等提交，按 `applied` 断点续作。媒体文件名内容寻址（40 hex），快照 overwrite 只在指纹一致时允许覆盖，journal 的冲突保护识别 `overwrite` 标记。
+- 理由：网络抓取与数据库写入解耦后，失败可保留证据、可重入、不重复追加；没有 SQLite 事务也能得到可验证的恢复语义；渲染只读已提交快照，不会把半成品带上页面。
+- 重审条件：引入 SQLite 索引或真正事务存储时再简化 journal；TTL 若影响夜间长任务，可调大而非取消基线校验。
+
+## 17. 渲染与媒体冻结
+- 决策：`assets/template/`、`presentation/*` 的输出与 v7 逐字节一致（golden HTML/DATA 两哈希冻结）；媒体重编码（封面 480×270、头像 96×96、预算/退化和同名复用）保持 v7 语义，Pillow 缺失时只跳过重编码、功能不缺失；`render` 不联网、不依赖 SQLite、不读未提交 staging。
+- 理由：页面是用户唯一感知的产品，重构不应改变它的任何字节；把 `page_data` 与 `inline_media` 独立后，媒体与数据可分别测试预算与降级。
+- 重审条件：需要调整页面视觉或引入 WebP/AVIF 时先更新 golden，并记录在 CHANGELOG。
+
+## 18. 发布链与缓存
+- 决策：`tools/` 独立于 `scripts/`；manifest 覆盖 tests/tools/docs/锁文件；pack 与 verify 都执行白名单/路径规范化/压缩比/ZIP 结构校验；`check` 只查运行环境不修改发布物。
+- 理由：发布物必须可复现、可审计、可被第三方校验；把安全拒绝放在打包前与校验时双保险，避免把 `config.json`、`database/`、缓存或恶意条目带出去。
+- 重审条件：发布渠道要求签名分发时在 verify 之外增加签名步骤，不改变 ZIP 结构约定。
+
 
 ## 1. 缓存与 304 移除
 不做条件请求/缓存兜底，直接写新快照：保留期内旧快照即缓存。重审条件：单日请求量成风控问题时再评估 304。
@@ -43,7 +69,7 @@
 ## 11. beta.7 瘦身、提速与结构取舍
 - 详情数据驱动：index.html 不再静态输出 .detail-view/.detail-card；紧凑 details（detail-N，≤20 条），app.js 首次点击用 createElement/textContent 构建并缓存复用，初始 HTML 只含首屏正文；20×20 夹具 HTML 203 KB→约 34 KB，总 payload 约 111 KB（约 55%）。重审条件：需无 JS 读全部历史时再评估预渲染/分页。
 - 守卫与去重：页面数据 PAGE_DATA_MAX_BYTES 守卫、json_for_script 转义，前端禁 innerHTML/eval/定时器/网络；safe_http 删 HTTP/allow_http；图片统一 https_url 与 _download_image/_download_batch；CLI 拆 cli.py/commands.py/cli_text.py，render 拆 media.py；config 规则表与 people_by_identity/resolve_person_any；compose 提供 iter_ordered_blocks/view_items(include_detail=True)；search 倒序去重只对获胜 id 构造 Item/payload 并重放旧顺序后稳定排序。重审条件：模块膨胀时在边界内去重；增量索引时再评估排序键。
-- 仓库清理：删除 .github/、.gitattributes、.gitignore；pack 拒绝扫描与 verify_release 看守；恢复 Git/CI 另行添加且不入 manifest。
+- 仓库清理：删除 .github/、.gitignore（保留 .gitattributes 作为固定资产，fixed-assets 夹具锁定）；pack 拒绝扫描与 verify_release 看守；恢复 Git/CI 另行添加且不入 manifest。
 
 ## 12. beta.8 单文件化与交互修正
 - 交付形态：每期只产出一个 `result/<日期>-第N期.html`，搜索页一个 `result/全库搜索.html`；不再有文件夹、images/、data.js 与「跳最新一期」页面。数据改为内联 `<script id="dailybrief-data" type="application/json">`，CSP 相应允许 `img-src data:` 与 style/script `'unsafe-inline'`（单文件内联所必需，仍是 `default-src 'none'`、无任何外部来源）。重审条件：需要多设备同步或增量更新时再评估外置资源。

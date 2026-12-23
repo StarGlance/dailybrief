@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source": "bilibili",
+  "subject": "bilibili:1000001",
+  "subject_name": "示例UP主",
+  "fetched_at": "2026-06-10T08:00:00+08:00",
+  "fingerprint": "7eecf0fe5249231ae685bb0438b84d1f6e5e53a9",
+  "items": [
+    {
+      "id": "9859cef5fc041780",
+      "source": "rss",
+      "native_id": "g-1",
+      "owner_id": "",
+      "title": "示例条目",
+      "url": "https://example.com/a",
+      "author": "",
+      "published_at": "2026-06-10T12:00:00+08:00",
+      "summary": "",
+      "cover_file": ""
+    }
+  ],
+  "avatar_file": "covers/abc.jpg"
+}

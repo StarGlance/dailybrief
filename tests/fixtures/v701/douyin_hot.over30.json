@@ -1,0 +1,160 @@
+{
+ "status_code": 0,
+ "word_list": [
+  {
+   "word": "热词00",
+   "hot_value": 100000,
+   "sentence_id": "hot-000"
+  },
+  {
+   "word": "热词01",
+   "hot_value": 99999,
+   "sentence_id": "hot-001"
+  },
+  {
+   "word": "热词02",
+   "hot_value": 99998,
+   "sentence_id": "hot-002"
+  },
+  {
+   "word": "热词03",
+   "hot_value": 99997,
+   "sentence_id": "hot-003"
+  },
+  {
+   "word": "热词04",
+   "hot_value": 99996,
+   "sentence_id": "hot-004"
+  },
+  {
+   "word": "热词05",
+   "hot_value": 99995,
+   "sentence_id": "hot-005"
+  },
+  {
+   "word": "热词06",
+   "hot_value": 99994,
+   "sentence_id": "hot-006"
+  },
+  {
+   "word": "热词07",
+   "hot_value": 99993,
+   "sentence_id": "hot-007"
+  },
+  {
+   "word": "热词08",
+   "hot_value": 99992,
+   "sentence_id": "hot-008"
+  },
+  {
+   "word": "热词09",
+   "hot_value": 99991,
+   "sentence_id": "hot-009"
+  },
+  {
+   "word": "热词10",
+   "hot_value": 99990,
+   "sentence_id": "hot-010"
+  },
+  {
+   "word": "热词11",
+   "hot_value": 99989,
+   "sentence_id": "hot-011"
+  },
+  {
+   "word": "热词12",
+   "hot_value": 99988,
+   "sentence_id": "hot-012"
+  },
+  {
+   "word": "热词13",
+   "hot_value": 99987,
+   "sentence_id": "hot-013"
+  },
+  {
+   "word": "热词14",
+   "hot_value": 99986,
+   "sentence_id": "hot-014"
+  },
+  {
+   "word": "热词15",
+   "hot_value": 99985,
+   "sentence_id": "hot-015"
+  },
+  {
+   "word": "热词16",
+   "hot_value": 99984,
+   "sentence_id": "hot-016"
+  },
+  {
+   "word": "热词17",
+   "hot_value": 99983,
+   "sentence_id": "hot-017"
+  },
+  {
+   "word": "热词18",
+   "hot_value": 99982,
+   "sentence_id": "hot-018"
+  },
+  {
+   "word": "热词19",
+   "hot_value": 99981,
+   "sentence_id": "hot-019"
+  },
+  {
+   "word": "热词20",
+   "hot_value": 99980,
+   "sentence_id": "hot-020"
+  },
+  {
+   "word": "热词21",
+   "hot_value": 99979,
+   "sentence_id": "hot-021"
+  },
+  {
+   "word": "热词22",
+   "hot_value": 99978,
+   "sentence_id": "hot-022"
+  },
+  {
+   "word": "热词23",
+   "hot_value": 99977,
+   "sentence_id": "hot-023"
+  },
+  {
+   "word": "热词24",
+   "hot_value": 99976,
+   "sentence_id": "hot-024"
+  },
+  {
+   "word": "热词25",
+   "hot_value": 99975,
+   "sentence_id": "hot-025"
+  },
+  {
+   "word": "热词26",
+   "hot_value": 99974,
+   "sentence_id": "hot-026"
+  },
+  {
+   "word": "热词27",
+   "hot_value": 99973,
+   "sentence_id": "hot-027"
+  },
+  {
+   "word": "热词28",
+   "hot_value": 99972,
+   "sentence_id": "hot-028"
+  },
+  {
+   "word": "热词29",
+   "hot_value": 99971,
+   "sentence_id": "hot-029"
+  },
+  {
+   "word": "热词30",
+   "hot_value": 99970,
+   "sentence_id": "hot-030"
+  }
+ ]
+}

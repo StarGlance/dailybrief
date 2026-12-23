@@ -1,149 +1,151 @@
 #!/usr/bin/env python3
+"""DailyBrief 8.0.0 命令行入口（Click 唯一入口）。
 
-import argparse
+输出约定：默认人类可读文本；加 `--json`（全局或子命令）输出结构化 JSON。
+可预期错误统一输出 {"ok": false, "code": "E_...", "error": "..."} 并以退出码 2 结束。
+"""
+from __future__ import annotations
+
+import json
 import os
 import sys
 import traceback
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import click
 
-import commands
-import config as config_mod
-import database
-import doctor
-import entry
-import fetch as fetch_mod
-import paths
-import render
-import search as search_mod
-from commands import CliError, EXIT_ERROR, EXIT_OK, emit_json
-from models import TimeError
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
 
-DESCRIPTION = "dailybrief 7.0.1 · 每日社媒简报"
+from bootstrap import build_app  # noqa: E402
+from commands._common import CliState  # noqa: E402
+from domain import errors  # noqa: E402
+from shared import constants as C  # noqa: E402
+from shared import paths  # noqa: E402
+from shared.time import TimeError  # noqa: E402
 
-_ERROR_CODE_MAP = (
-    (CliError, "E_GATE"),
-    (config_mod.ConfigError, "E_CONFIG"),
-    (entry.EntryError, "E_ENTRY"),
-    (render.RenderError, "E_RENDER"),
-    (search_mod.SearchError, "E_SEARCH"),
-    (database.DatabaseError, "E_DB"),
-    (paths.PathError, "E_PATH"),
-    (fetch_mod.FetchError, "E_FETCH"),
-    (TimeError, "E_DB"),
-    (OSError, "E_PATH"),
+DESCRIPTION = "DailyBrief 8.0.0 命令行入口（分层重构版）"
+EXIT_OK = 0
+EXIT_ERROR = 2
+
+_INJECTED_APP: Any = None
+
+
+@click.group(
+    context_settings={"help_option_names": ["-h", "--help"]},
+    invoke_without_command=True,
 )
-_CLI_ERRORS = tuple(error_type for error_type, _ in _ERROR_CODE_MAP)
+@click.option("--json", "json_flag", is_flag=True, default=False, help="输出结构化 JSON（也可写在子命令后）")
+@click.option("--debug", is_flag=True, default=False, help="出错时输出调试栈（或设 DAILYBRIEF_DEBUG=1）")
+@click.version_option(version=paths.version(), prog_name="dailybrief", message="dailybrief %(version)s")
+@click.pass_context
+def cli(ctx: click.Context, json_flag: bool, debug: bool) -> None:
+    """DailyBrief：本地个人日报。先 menu，再 web-read / diff / grab / update / render，或一条 run 跑完。"""
+    injected = _INJECTED_APP
+    app = injected if injected is not None else build_app()
+    ctx.obj = CliState(app, json_flag, debug or os.environ.get(C.DEBUG_ENV) == "1")
+    if ctx.invoked_subcommand is None:
+        click.echo(ctx.get_help())
+        ctx.exit(EXIT_OK)
 
-def _error_code(exc: BaseException) -> str:
-    for error_type, code in _ERROR_CODE_MAP:
-        if isinstance(exc, error_type):
-            return code
-    return "E_INTERNAL"
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="dailybrief", description=DESCRIPTION)
-    parser.add_argument("--json", action="store_true", help="输出结构化 JSON")
-    parser.add_argument("--version", action="store_true", help="显示版本")
-    sub = parser.add_subparsers(dest="command")
+def _register_commands() -> None:
+    from commands.check_cmd import check_cmd
+    from commands.cleanup_cmd import cleanup_cmd
+    from commands.diff_cmd import diff_cmd
+    from commands.grab_cmd import grab_cmd
+    from commands.inspect_cmd import inspect_cmd
+    from commands.menu import menu_cmd
+    from commands.people import people_group
+    from commands.render_cmd import render_cmd
+    from commands.run_cmd import run_cmd
+    from commands.search_cmd import search_cmd
+    from commands.settings_cmd import settings_group
+    from commands.update_cmd import update_cmd
+    from commands.web_read_cmd import web_read_cmd
+    from commands.zones import zones_group
 
-    p_entry = sub.add_parser("entry", help="门禁与菜单")
-    p_entry.add_argument("--mark-only", action="store_true", help="只记录已展示菜单")
-    p_entry.add_argument("--choose", type=int, default=None, help="记录菜单选择 1–8")
-    p_entry.add_argument("--force", action="store_true", help="跳过门禁（需用户明确要求）")
+    for command in (
+        menu_cmd,
+        people_group,
+        zones_group,
+        settings_group,
+        inspect_cmd,
+        web_read_cmd,
+        diff_cmd,
+        grab_cmd,
+        update_cmd,
+        render_cmd,
+        search_cmd,
+        cleanup_cmd,
+        check_cmd,
+        run_cmd,
+    ):
+        cli.add_command(command)
 
-    p_fetch = sub.add_parser("fetch", help="只抓取并写入 database/")
-    p_fetch.add_argument("--dry-run", action="store_true", help="只列出将要抓取的对象")
-    p_fetch.add_argument("--subject", action="append", default=None, help="只抓指定关注（身份键 / UID / 链接 / 显示名，可重复）")
-    p_fetch.add_argument("--force", action="store_true", help="跳过门禁")
 
-    p_build = sub.add_parser("build", help="只读 database/ 生成单文件网页")
-    p_build.add_argument("--date", default=None, help="页面日期 YYYY-MM-DD（默认今天）")
-    p_build.add_argument("--force", action="store_true", help="跳过门禁")
+_register_commands()
 
-    p_run = sub.add_parser("run", help="先抓取再生成（今日简报）")
-    p_run.add_argument("--date", default=None, help="页面日期 YYYY-MM-DD（默认今天）")
-    p_run.add_argument("--force", action="store_true", help="跳过门禁")
 
-    p_cleanup = sub.add_parser("cleanup", help="清理超期数据（默认只预演）")
-    p_cleanup.add_argument("--apply", action="store_true", help="真的删除")
-    p_cleanup.add_argument("--result-days", type=int, default=None, help="同时清理 result/ 里早于 N 天的期")
-
-    p_list = sub.add_parser("list", help="调取数据库清单")
-    p_list.add_argument("--days", type=int, default=None, help="最近 N 天")
-    p_list.add_argument("--month", default=None, help="指定月份 YYYY-MM")
-
-    p_search = sub.add_parser("search", help="重建全库搜索页")
-    p_search.add_argument("--refresh", action="store_true", help="重建 result/全库搜索.html")
-    p_search.add_argument("--force", action="store_true", help="跳过门禁")
-
-    p_doctor = sub.add_parser("doctor", help="自检")
-    p_doctor.add_argument("action", nargs="?", default="check", choices=["check"])
-
-    p_show = sub.add_parser("show", help="查看当前配置与状态")
-    p_show.add_argument("show_target", choices=["config", "people", "zones", "schedule", "status"])
-
-    p_edit = sub.add_parser("edit", help="修改关注 / 分区 / 设置")
-    p_edit.add_argument("edit_target", choices=["person", "zone", "setting"])
-    p_edit.add_argument("action", choices=["add", "rm", "rename", "assign", "unassign", "set", "enable", "disable"])
-    p_edit.add_argument("--platform", default="", choices=["", "bilibili", "rss"])
-    p_edit.add_argument("--name", default="")
-    p_edit.add_argument("--uid", default="")
-    p_edit.add_argument("--url", default="")
-    p_edit.add_argument("--to", default="")
-    p_edit.add_argument("--member", action="append", default=None)
-    p_edit.add_argument("--key", default="")
-    p_edit.add_argument("--value", default="")
-    return parser
-
-_COMMANDS = {
-    "entry": commands.cmd_entry,
-    "fetch": commands.cmd_fetch,
-    "build": commands.cmd_build,
-    "run": commands.cmd_run,
-    "cleanup": commands.cmd_cleanup,
-    "list": commands.cmd_list,
-    "search": commands.cmd_search,
-    "edit": commands.cmd_edit,
-    "show": commands.cmd_show,
-    "doctor": commands.cmd_doctor,
-}
-
-def main(argv: Optional[List[str]] = None) -> int:
-    args_list = list(sys.argv[1:] if argv is None else argv)
-    as_json = "--json" in args_list
+def _emit_error(payload: dict, as_json: bool, debug: bool, exc: Optional[BaseException] = None) -> None:
+    if debug and exc is not None:
+        traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stderr)
     if as_json:
-        args_list = [item for item in args_list if item != "--json"]
-    parser = build_parser()
-    args = parser.parse_args(args_list)
-    if getattr(args, "version", False) or (not args.command):
-        if args.version:
-            print("dailybrief %s" % paths.version())
+        click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+    message = payload.get("error") or "未知错误"
+    click.echo("错误：%s" % message, err=True)
+    if payload.get("must_stop"):
+        click.echo("提示：先回复 1–8 选择菜单（`python3 scripts/cli.py menu --choose N`），或带 --force。", err=True)
+
+
+def main(argv: Optional[List[str]] = None, app: Any = None) -> int:
+    """CLI 主函数：返回退出码（0 成功，2 可预期错误，1 仅 verify_release 用）。"""
+    global _INJECTED_APP
+    raw_args = [str(item) for item in (sys.argv[1:] if argv is None else argv)]
+    as_json = "--json" in raw_args
+    debug = "--debug" in raw_args or os.environ.get(C.DEBUG_ENV) == "1"
+    # 让 --json / --debug 可以写在子命令后的任何位置：统一挪到最前由根组解析
+    lifted = []
+    rest = []
+    for item in raw_args:
+        if item in ("--json", "--debug"):
+            if item not in lifted:
+                lifted.append(item)
         else:
-            parser.print_help()
-        return EXIT_OK
+            rest.append(item)
+    args = lifted + rest
+    previous = _INJECTED_APP
+    _INJECTED_APP = app
     try:
-        handler = _COMMANDS.get(args.command)
-        if handler is None:
-            raise CliError("未知命令：%s" % args.command)
-        return handler(args, as_json)
-    except _CLI_ERRORS as exc:
-        if as_json:
-            emit_json({"ok": False, "code": _error_code(exc), "error": str(exc)})
-        else:
-            print("错误：%s" % exc, file=sys.stderr)
-        return EXIT_ERROR
-    except Exception as exc:
-        if os.environ.get("DAILYBRIEF_DEBUG") == "1":
-            print(traceback.format_exc(), file=sys.stderr)
-        message = "内部错误：%s：%s" % (type(exc).__name__, exc)
-        if as_json:
-            emit_json({"ok": False, "code": "E_INTERNAL", "error": message})
-        else:
-            print(message, file=sys.stderr)
-        return EXIT_ERROR
+        try:
+            code = cli.main(args=args, prog_name="dailybrief", standalone_mode=False, obj=None)
+            return code if isinstance(code, int) else EXIT_OK
+        except click.exceptions.Exit as exc:
+            return int(exc.exit_code or 0)
+        except click.ClickException as exc:
+            payload = {"ok": False, "code": "E_USAGE", "error": exc.format_message()}
+            _emit_error(payload, as_json, debug, exc if debug else None)
+            return EXIT_ERROR
+        except click.Abort:
+            payload = {"ok": False, "code": "E_USAGE", "error": "已取消"}
+            _emit_error(payload, as_json, debug)
+            return EXIT_ERROR
+        except (errors.DailyBriefError, TimeError, OSError) as exc:
+            payload = errors.error_payload(exc)
+            _emit_error(payload, as_json, debug, exc if debug else None)
+            return EXIT_ERROR
+        except SystemExit as exc:  # 例如 click 内部触发的退出
+            return int(exc.code or 0) if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+        except Exception as exc:  # 未预期异常
+            payload = {"ok": False, "code": "E_INTERNAL", "error": "内部错误：%s：%s" % (type(exc).__name__, exc)}
+            _emit_error(payload, as_json, debug, exc if debug else None)
+            return EXIT_ERROR
+    finally:
+        _INJECTED_APP = previous
+
 
 if __name__ == "__main__":
     sys.exit(main())

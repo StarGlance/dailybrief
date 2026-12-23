@@ -1,30 +1,54 @@
-# 维护说明
+# 维护说明（v8.0.0）
 
 ## 分层与职责
 
-- 底座：paths.py（路径/锁/原子写、ISSUE_FILE_RE 与 issue_file_name）、limits.py（上限）、models.py（时间/URL/https_url/稳定 id）。
-- 配置：config.py（SETTING_RULES、people_by_identity/resolve_person_any、编辑、onboarding）；网络：safe_http.py（唯一出口，HTTPS-only、公网校验、DNS 钉扎、逐跳复验、上限/deadline）。
-- 来源：sources/*.py 只请求形状与解析；抓取：fetch.py 并发重试、统一 _download_image/_download_batch（头像与封面合成一批线程池 + URL→文件名缓存）、快照、清理；数据：database.py 快照/序号/最新/历史/保留期/GC/prune_results；视图与媒体：compose.py、media.py（plan_media/inline_named：缩略图重编码、单张与整期字节预算、同名去重）；构建：render.py（单文件 HTML + 内联 JSON + 身份级详情载荷）、search.py（单文件搜索页）；交互：entry.py、cli.py（薄入口）、commands.py（命令实现）、cli_text.py（纯文本）、doctor.py。
-- 依赖：sources 不 import fetch；compose/render/media/search 不联网；database 不读 config；cli_text 只接数据/常量；tools/ 不导入 scripts/；写操作共用 paths.FileLock，atomic_write_text 委托字节写。
-- 目录/缓存：snapshot_index 供 _build_payload 传 render；覆盖写只读一次旧快照（_choose_target 返回旧 payload 保留 avatar_file）；scan_snapshots/prune 共用 _subject_dirs；history_keys 读原始 items 字典并 safe_url 校验、不构造 Item。解析缓存为进程内 dict（(path, mtime_ns, size)），_build_payload 透传 render，run_fetch cache 传 prune→gc_covers→referenced_covers，cmd_run 共用，不用全局缓存。
-- 搜索倒序去重：build_index 新→旧、快照内逆序，只对首次出现 id 构造 Item/payload，再按旧升序重放插入顺序后稳定排序（覆盖与同时间顺序不变）。搜索页是单个 result/全库搜索.html，写前逐字节比较，变化才 atomic_write_bytes；build 不再自动刷新搜索页，只在菜单 5 / search --refresh / cleanup --apply 时生成。
+- `scripts/shared/`：`constants.py`（上限与常量、版本）、`time.py`（本地时区、严格 ISO 解析、日期运算）、`paths.py`（路径、日期/run_id/媒体名校验、`is_within`、快照相对路径规则、版本读取）。零业务依赖。
+- `scripts/domain/`：纯规则，不碰 I/O。`errors.py`（错误码 → `ErrorPayload`/退出语义）、`identity.py`（URL/UID/RSS key 规范化、`stable_id`、content fingerprint、`config_sha256`）、`models.py`（Item 规范化、清洗、`normalize_url`/`https_url`/`safe_url`、`normalize_item`）、`config_rules.py`（设置项规则表、关注/分区编辑、onboarding）、`snapshot_rules.py`（快照 payload、校验、`choose_target`、封面/头像字段规范化）、`diff_rules.py`（NEW/漂移/规划/汇总/封面映射）、`rotation.py`（30 人轮转窗口）、`gate.py`（门禁状态机与 30 分钟 TTL）、`state.py`（`_state.json` 构建与校验）。
+- `scripts/ports/`：`clock.py`（Clock 协议 + FakeClock）、`http.py`（HttpClient/HttpResponse/HttpError/HttpStatusError）、`repositories.py`（Repository 协议）、`media.py`（MediaProcessor 协议）、`staging` 协议并入 repositories；适配器只依赖 ports 与 domain。
+- `scripts/adapters/`：`atomic_fs.py`（原子写、sha256）、`lock_filelock.py`（LockFactory，filelock）、`schema_jsonschema.py`（draft 2020-12 校验）、`images_pillow.py`（可选 Pillow，魔数/尺寸/重编码）、`json_repository.py`（config/快照/state/covers/result/清理/GC）、`ssrf_policy.py`（URL 解析、公网校验、DNS 钉扎）、`http_urllib3.py`（唯一网络出口）、`retry_tenacity.py`、`feed_secure.py`（DTD/ENTITY 拒绝、深度与条数限制、feedparser 解析）、`staging_store.py`（staging 文件与校验）、`commit_journal.py`（journal 状态机与可重入应用）、`sources/{bilibili,douyin,rss}.py`（请求形状与解析，不直接发网络以外的写操作）。
+- `scripts/presentation/`：`composer.py`（区块顺序、状态、新鲜度）、`page_data.py`（内联 JSON 紧凑载荷）、`inline_media.py`（缩略图规划、单张/整期字节预算、同名去重）、`renderer.py`（单文件日期页/搜索页、模板单遍替换、json_for_script）。不联网、不读写数据库，只接 Repository 只读方法与内存数据。
+- `scripts/usecases/`：`web_read.py`（门禁 → 选主体 → 并发抓来源 → 写 staging）、`compute_diff.py`、`grab_media.py`、`commit_update.py` + `adapters/commit_journal.py`、`render_issue.py`、`refresh_search.py`、`inspect_data.py`、`maintain_data.py`（cleanup/check）、`run_today.py`（固定编排）。用例只依赖 domain、ports 与传入的配置/数据。
+- `scripts/commands/`：14 个 Click 命令薄壳，统一 `_common.py`（`CliState`、`json_option`、`emit`、`edit_config`、`resolve_target`、`validate_date_option`、`close_quietly`）；`cli.py` 是唯一入口（把任意位置 `--json/--debug` 提前、统一错误 JSON 与退出码 2）；`cli_text.py` 只接数据/常量；`bootstrap.py` 提供 `AppContext` 与 `build_app`。
+- 依赖方向：`commands → usecases → domain/ports ← adapters`；`usecases` 可调用 `presentation`（渲染/搜索用例）；`presentation` 只读仓储端口不写库；`adapters.sources` 不 import `usecases`；`domain` 不 import 任何 adapter；`tools/` 不 import `scripts/`；静态看守以 `tests/contract/test_docs_and_hygiene.py` 为准。
 
 ## 加来源
 
-sources/ 新模块导出 SOURCE、请求常量、valid()/parse() 或 validate_feed()/parse()（上限取 limits.py，图片走 models.https_url）；fetch.fetch_person 加分支返回 items/avatar/error（get_json/get_text）；models.SOURCE_LABELS、subject_dir_name、database.subject_root/paths、config.PLATFORMS 与人校验补规则；加 fixtures/测试并确认 safe_http 唯一出口。
+1. `adapters/sources/` 新模块导出 `SOURCE`、请求常量、`valid()/parse()` 或受限解析函数；上限取 `shared/constants.py`，图片 URL 走 `domain.models.https_url`。
+2. `usecases/web_read.py` 的任务计划与执行分支加入该来源；`usecases/grab_media.py` 的封面提取加入该来源；`domain/identity.py` 的目录名/身份规则、`domain/diff_rules.py` 的 `snapshot_rel_path`、`domain/identity.py` 的 `SOURCE_ORDER`/`SOURCE_LABELS` 同步。
+3. `domain/config_rules.py` 的 `PLATFORMS` 与人校验规则补规则；`schemas/config.schema.json` 允许新平台枚举；补 fixture（放在 `tests/fixtures/v701/` 之外的新目录）与 unit/integration 测试，并确认网络仍只经 `adapters/http_urllib3.py`。
 
-## 模板、内联数据与前端
+## 模板、内联数据与前端（与 v7 冻结一致）
 
-page.html 占位符：{{PAGE_TITLE}} {{DATE}} {{DATE_LABEL}} {{META}} {{STATUS}} {{TOC}} {{CONTENT}} {{FOOTER}} {{STYLE}} {{DATA}} {{UI_JS}} {{APP_JS}}（单遍替换：只扫描模板原文，模板内未登记占位符报错；标题/摘要等内容中的 {{ 原样保留）。数据以内联 `<script id="dailybrief-data" type="application/json">` 承载，字段 date、data_date、totals、status（文本数组）、details、assets（文件名→data URI）；PAGE_DATA_MAX_BYTES=2 MB、整页 PAGE_HTML_MAX_BYTES=4 MB、整期图片 PAGE_MAX_IMAGE_BYTES=900 KB。details 按身份唯一键 detail-N，每关注最多 DETAIL_ITEMS_MAX=20 条：关注 n=名字、s=来源显示名、t=总条数、a=头像文件名、z=该 UP 所属全部分区、i=条目数组；条目 i=id、t=标题、s=摘要、u=URL、r=来源显示名、a=作者、p=本地时间标签、n=是否 NEW（0/1）、c=封面文件名。
+- 模板占位符：`page.html`：`{{PAGE_TITLE}} {{DATE}} {{DATE_LABEL}} {{META}} {{STATUS}} {{TOC}} {{CONTENT}} {{FOOTER}} {{STYLE}} {{DATA}} {{UI_JS}} {{APP_JS}}`；`search.html`：`{{RANGE_LABEL}} {{META}} {{FOOTER}} {{BACKLINK}} {{STYLE}} {{DATA}} {{UI_JS}} {{SEARCH_JS}}`。单遍替换：只扫描模板原文，模板内未登记占位符报错；标题/摘要中的 `{{` 原样保留。
+- 内联数据：`<script id="dailybrief-data" type="application/json">`，字段 `date`、`data_date`、`totals`、`status`（文本数组）、`details`、`assets`（文件名 → data URI）；`PAGE_DATA_MAX_BYTES=2 MB`、`PAGE_HTML_MAX_BYTES=4 MB`、`PAGE_MAX_IMAGE_BYTES=900 KB`。`details` 按身份唯一键 `detail-N`，每关注最多 20 条：关注 `n/s/t/a/z/i`，条目 `i/t/s/u/r/a/p/n/c`。
+- 每期只写一个 `result/<日期>-第N期.html`（UTF-8 BOM）；首屏卡片内联 data URI 并带 `data-asset="文件名"`，详情载荷只传文件名，详情卡复用页面上同名 img 的 src；初始 HTML 无 `.detail-view/.detail-card`。app.js 首次点击头像用 `createElement/createTextNode/textContent` 构建并缓存复用，关闭只隐藏；JSON 均经 `json_for_script` 转义。
+- `ui.js`（ES5、无依赖、file:// 可用）生成 `.colswitch`、读写六键 localStorage、主题、安全 URL/图片解析、`highlightText`、`cardNode`；`search.js`/`app.js` 只写各自行为。脚本无网络/定时器/eval/innerHTML，外链仅 http(s)，跳转仅同目录 `<期>.html`。
+- 改模板/渲染后：`DAILYBRIEF_UPDATE_GOLDEN=1 python3 -m pytest tests/contract/test_golden_and_assets.py` 更新两哈希，再重建 manifest 并跑全量测试。
 
-每期只写一个 result/<日期>-第N期.html（UTF-8 BOM）；首屏卡片直接内联 data URI 并带 data-asset="文件名"，详情载荷只传文件名，详情卡复用页面上同名 img 的 src，所以同一张图在 HTML 里只出现一次；初始 HTML 无 .detail-view/.detail-card。app.js 首次点击头像时按内联 JSON 用 createElement/createTextNode/textContent 构建 .detail-view（role=dialog、aria-modal、aria-labelledby=detail-title-N）并缓存复用，关闭只隐藏；浮层不锁 body 滚动（overscroll-behavior:contain），因此开关详情零重排；Escape/←返回关闭、aria-hidden/inert、Tab 焦点环、关闭恢复焦点与滚动；不接 history/popstate；详情卡无 data-search；JSON 均经 json_for_script 转义。search.html 占位符 {{RANGE_LABEL}} {{META}} {{FOOTER}} {{BACKLINK}} {{STYLE}} {{DATA}} {{UI_JS}} {{SEARCH_JS}}；内联顺序 data → ui.js → app.js 或 search.js。
+## 测试与检查
 
-ui.js（ES5、无依赖、file:// 可用）是共享基础：按单一 GROUPS 生成 .colswitch 的 label/按钮（无 JS 时 .colswitch:empty 隐藏）；只读写六键 localStorage（dailybrief-cols-{hot,follow,search}-{desktop,mobile}），≤640px 判 mobile，写 html 的 data-hot-cols / data-follow-cols / data-search-cols / data-layout-max 并移除本页不存在组属性；主题、reduced-motion、安全 URL/图片解析（resolveAsset 先找 img[data-asset] 再查 assets）、highlightText、cardNode 统一在此；search.js/app.js 只写各自行为。CSS 用 --hot-cols / --follow-cols / --search-cols 驱动 .hotlist / .blockgrid / .results，--wrap-max 随 data-layout-max（1→760px…6→2040px）。脚本无网络/定时器/eval/innerHTML，文本仅 textContent，外链仅 http(s)，跳转仅同目录 `<期>.html`；原生 click 同步生效；仅工具栏/详情头栏可 backdrop-filter（@supports 渐进启用，默认与 reduced-transparency 为实色），内容卡片不透明；transform 过渡 ≤100ms 且 reduced-motion 关闭，滚动/top/恢复用 auto；contrast more 增强边框与激活态。
+- 离线测试：`python3 tests/run_tests.py` 或 `python3 -m pytest tests -q`；用临时 skill 副本与 `FakeHttp`，零真实网络；Pillow 有/无两组路径由 `tests/support.py` 的 fake media 与可选导入覆盖。
+- 覆盖率：`python3 -m pytest tests --cov=scripts --cov-report=term-missing`（需 `requirements-dev.lock`）。
+- 自检：`PYTHONDONTWRITEBYTECODE=1 python3 scripts/cli.py check --json`（`--probe-write` 会实际写探针文件）；`check` 只读运行环境，不修改发布物。
+- 真实联网冒烟：`python3 tools/live_canary.py --allow-network [--url https://... --name 名称]`，在临时目录复制运行，不读真实配置；退出码 0/1/2（1 未授权或环境错误，2 任务失败如 `E_FETCH_ALL`），不作为稳定性保证、不阻塞离线测试。
+- 旧行为映射：`docs/behavior-matrix.json` / `.md` 记录 v7 283 个旧测试 → 行为契约 → v8 测试；`tests/legacy_v701/test_behavior_matrix.py` 用 AST 校验每个目标测试存在且 283 项无缺口。
+- 文档一致性：`tests/contract/test_docs_and_hygiene.py` 校验版本四处一致（`VERSION`、`SKILL.md`、`pyproject.toml`、`shared/constants.py` 与 `cli.py` DESCRIPTION）、agents YAML 无旧命令、文档与锁文件齐全、脚本直接 `import cli_text`。
 
-卡片带 data-id，app.js 按 data-id 去重计数（共 N 条 / 匹配 V / N）；详情卡在 .sec/.person 外且无 data-search；同一关注跨分区只一个详情节点、头像都指向同一个 detail-N。改模板后重建 manifest；搜索页逐字节比较，模板/ui.js 变化会重写。
+## 锁文件
 
-## 测试与发布
+- `requirements.lock`：核心运行依赖及全部传递依赖，含 PyPI 包哈希。
+- `requirements-image.lock`：可独立安装的核心 + Pillow 完整哈希锁。
+- `requirements-dev.lock`：可独立安装的核心 + Pillow + pytest/hypothesis/pytest-cov 完整哈希锁。
+- 锁文件由成熟工具 [pip-tools](https://github.com/jazzband/pip-tools) 的 `pip-compile --generate-hashes --no-header --no-annotate` 生成；不要用 Agent 手写哈希。三份锁互不依赖，直接 `python3 -m pip install -r <锁文件>` 即可；升级后先跑离线测试 + golden，再重建 manifest。
 
-测试：python -m unittest discover -s tests。用临时目录/fixtures、不联网；tests/support.py 提供 temp_skill、make_item、seed_person_snapshot、seed_hot_snapshot、run_cli/run_json。test_e2e 覆盖全链路；test_hygiene 只统计 scripts/ 顶层符号的生产引用（测试不计，显式入口允许表）；test_golden 锁定固定输入的单文件哈希与内联数据块哈希；test_release 覆盖 pack/verify/拒绝扫描与 tests/tools/docs 随包。docs/porting-invariants.md 记录契约，review-response-7.0.0-beta.2.md 原样保留。run_tests.py 与 support.py 设 sys.dont_write_bytecode=True；pack 拒绝 __pycache__/临时残留，打包前先清。仓库根含 .github/workflows/ci.yml（ubuntu/windows/macos × Python 3.8/3.12：tests、manifest 漂移、doctor、pack+verify）、.gitignore（排除 config.json、database/、result/、dist/ 等）与 .gitattributes（eol=lf）；三者不入 manifest 与发布 zip。仓库根 .git 由 pack 忽略但不入包（嵌套 .git 仍拒绝）。本地测试、doctor、pack/verify 必跑；运行 doctor 或 CLI 前设 PYTHONDONTWRITEBYTECODE=1（或打包前清 __pycache__），否则 pack 会因拒绝扫描失败。改模板/渲染后 DAILYBRIEF_UPDATE_GOLDEN=1 python tests/test_golden.py 更新两哈希。
+## 发布流程
 
-发布：① 更新 VERSION 并同步 SKILL.md metadata.version、safe_http.USER_AGENT、cli.py DESCRIPTION；更新 CHANGELOG.md（历史不改写，known limits 唯一小节只追加必要条目）。② python tools/build_manifest.py 重建 manifest.json：38 个生产文件（含 scripts/commands.py、scripts/cli_text.py、scripts/media.py、assets/template/ui.js；不含 config.json、database/、result/、tests/、tools/、docs/；LF 写出）。③ python tests/run_tests.py 与 python scripts/cli.py doctor check。④ python tools/pack.py --out <路径>/dailybrief-<版本>.zip --tag v<版本>，再 python tools/verify_release.py --zip <路径>/dailybrief-<版本>.zip --tag v<版本> --sha256 <sha256>：pack 收 38 个生产文件+manifest.json+tests/tools/docs 普通文件，打包前拒绝扫描 config.json、database/、result/ 内文件、符号链接/重解析点、__pycache__、临时目录、日志、系统垃圾文件（仓库根 .git 忽略不入包，嵌套 .git 仍拒绝），命中退出 2 不产 zip；verify 校验 tag/VERSION/manifest/逐文件哈希、重复条目、清单外文件、manifest 一致性、EOCD（拒绝注释与尾部字节）、坏压缩流及可选 --sha256，不通过退出 1。⑤ 解压 zip 到临时目录再跑 doctor check 与 tests/run_tests.py（应无跳过项）；浏览器 file:// 打开最近一期与 result/全库搜索.html，确认单文件内联资源、三组六键列数、等高卡片、头像/首字与动态详情（返回/Esc/焦点/滚动、布局不变）、页内搜索、搜索封面卡与回退、主题、跳转正常且控制台 0 错误。tag/push 维护者执行；CI 工作流在仓库 .github/ 中，不随 zip 发布。
+1. 更新 `VERSION`，同步 `SKILL.md` frontmatter `metadata.version`、`pyproject.toml` `version`、`scripts/shared/constants.py`、`scripts/cli.py` DESCRIPTION、**pyproject 与 SKILL 一致**；更新 `CHANGELOG.md`（不改历史）与 `docs/`。
+2. 清理缓存：删除 `scripts/**/__pycache__`、`tests/**/__pycache__`、`.pytest_cache`；确认根目录没有 `config.json`、`database/`、`result/`、`dist/`。
+3. `python3 tools/build_manifest.py` 重建 `manifest.json`（覆盖 scripts、assets、schemas、references、docs、agents、tools、tests、锁文件与根文档；不含自身、运行数据与缓存）。
+4. `python3 -m pytest tests -q` 全绿；`PYTHONDONTWRITEBYTECODE=1 python3 scripts/cli.py check --json`。
+5. `python3 tools/pack.py --out <包目录>/dailybrief-<版本>.zip --tag v<版本>`；`python3 tools/verify_release.py <zip> --tag v<版本> --sha256 <sha256>`（失败退出 1）；输出 zip 必须在 skill 根目录之外。
+6. 解压 zip 到临时目录，重跑 `python3 -m pytest tests -q` 与 `python3 scripts/cli.py check --json`；浏览器 `file://` 打开最近一期与 `result/全库搜索.html` 目检。
+7. tag、push、Release 只在用户明确要求时执行。
+
+`pack.py` 拒绝：`config.json`、`database/`、`result/`、`staging/`、`dist/`、`.git/`、`__pycache__`、`.pytest_cache`、`.venv/`、临时/日志/锁文件、符号链接、嵌套 `.git`、与当前文件不一致的 `manifest.json`；`verify_release.py` 额外拒绝：非 `dailybrief/` 前缀、绝对路径、`..`、反斜杠、盘符、NUL、`.`/空段、重复条目、重复规范化路径、符号链接条目、非固定时间戳、EOCD 注释/尾部数据、坏压缩流、CRC 失败、单文件/总解压超限、压缩比过高、manifest 版本/排序/文件集合/逐文件哈希不符、可选 `--sha256`/`--tag` 不符。

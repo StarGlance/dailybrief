@@ -1,8 +1,8 @@
-# 与另一份 agent yaml 保持同源，改动请同步（见 test_docs.test_agent_manifests_shared_interface）。
+# 与另一份 agent yaml 保持同源，改动请同步（见 tests/contract/test_docs_and_hygiene.py）。
 interface:
   display_name: "每日社媒简报"
-  short_description: "抖音热榜、B 站 UP 与 RSS 的每日简报：按人成块、自定义分区、NEW 角标、日期页与全库搜索，生成离线网页"
-  default_prompt: "使用 $dailybrief 打开菜单（读取 references/menu.md，逐项原样输出，每项之间保留空行），然后运行 entry --mark-only 并停住等待用户回 1–8"
+  short_description: "抖音热榜、B 站 UP 与 RSS 的每日简报：按人成块、自定义分区、NEW 角标、日期页与全库搜索，生成离线单文件网页"
+  default_prompt: "使用 $dailybrief 打开菜单（读取 references/menu.md，逐项原样输出，每项之间保留空行），然后运行 python3 scripts/cli.py menu --mark-only --json 并停住等待用户回 1–8；收到数字后先运行 python3 scripts/cli.py menu --choose N --json 再执行对应动作"
 
 policy:
   allow_implicit_invocation: true

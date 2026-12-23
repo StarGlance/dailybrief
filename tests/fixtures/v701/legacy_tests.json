@@ -1,0 +1,380 @@
+{
+  "schema_version": 1,
+  "source": "dailybrief-7.0.1",
+  "total": 283,
+  "modules": [
+    {
+      "module": "test_cli",
+      "tests": [
+        "test_bad_date_exits_2",
+        "test_choose_then_build",
+        "test_cleanup_apply_refreshes_search_after_result_prune",
+        "test_cleanup_dry_run_does_not_refresh_search",
+        "test_cleanup_previews_by_default",
+        "test_doctor_runs",
+        "test_edit_person_and_zone",
+        "test_edit_rejects_unknown_setting_with_json_error",
+        "test_edit_setting_roundtrip",
+        "test_entry_respects_lock",
+        "test_error_code_mapping",
+        "test_fetch_unknown_subject_exits_2",
+        "test_fresh_run_is_blocked_by_menu",
+        "test_json_flag_position_is_flexible",
+        "test_list_json_on_empty_database",
+        "test_list_text_uses_platform_python",
+        "test_lock_contention_exits_2",
+        "test_mark_only_still_blocks",
+        "test_schedule_quotes_root_with_spaces",
+        "test_search_refresh_allowed_after_choice",
+        "test_search_refresh_blocked_by_menu",
+        "test_show_schedule_gives_examples_only",
+        "test_time_error_returns_json_error",
+        "test_unexpected_error_is_structured",
+        "test_version"
+      ]
+    },
+    {
+      "module": "test_compose",
+      "tests": [
+        "test_block_keeps_all_items_for_detail",
+        "test_build_view_scans_snapshots_once",
+        "test_data_date_is_newest_used_snapshot",
+        "test_empty_database_gives_empty_state",
+        "test_hot_is_absent_without_any_snapshot",
+        "test_hot_is_fresh_on_page_date_and_stale_before",
+        "test_ordered_blocks_and_view_items_include_detail_extras",
+        "test_stale_person_is_reported_in_status",
+        "test_totals_count_unique_items",
+        "test_zone_order_follows_config"
+      ]
+    },
+    {
+      "module": "test_config",
+      "tests": [
+        "test_add_person_is_idempotent",
+        "test_add_person_over_limit_notice",
+        "test_bad_file_is_not_overwritten",
+        "test_bad_value_names_the_field",
+        "test_broken_json_is_reported",
+        "test_choose_zero_is_expand_all",
+        "test_defaults_are_complete",
+        "test_duplicate_identity_rejected",
+        "test_onboarding_state_machine",
+        "test_resolve_person_any_and_ambiguous_name",
+        "test_resolve_person_from_plain_uid",
+        "test_retention_bounds",
+        "test_rss_identity_uses_normalized_url",
+        "test_rss_rename_keeps_identity",
+        "test_rss_requires_https",
+        "test_same_name_is_two_people",
+        "test_set_setting_coercion",
+        "test_unknown_zone_member_rejected",
+        "test_zone_membership_and_cascade"
+      ]
+    },
+    {
+      "module": "test_database",
+      "tests": [
+        "test_avatar_file_omitted_when_empty_and_normalized",
+        "test_avatar_file_persisted_and_gc_keeps_it",
+        "test_fingerprint_ignores_fetched_at",
+        "test_gc_covers_removes_unreferenced",
+        "test_gc_covers_reports_failure",
+        "test_history_keys_only_earlier_snapshots",
+        "test_history_keys_reads_raw_items_without_constructing_item",
+        "test_inventory_counts_only_latest_snapshot_per_subject",
+        "test_latest_snapshot_on_or_before",
+        "test_load_snapshot_cache_respects_mtime",
+        "test_new_content_gets_next_sequence",
+        "test_prune_dry_run_then_apply",
+        "test_prune_passes_cache_to_gc",
+        "test_prune_reports_failure",
+        "test_prune_results_removes_expired_issue_files_only",
+        "test_prune_results_reports_failure",
+        "test_referenced_covers_uses_cache",
+        "test_same_content_avatar_failure_keeps_old",
+        "test_same_content_overwrite_reads_previous_once",
+        "test_same_content_overwrites_same_file",
+        "test_scan_finds_all_three_sources"
+      ]
+    },
+    {
+      "module": "test_docs",
+      "tests": [
+        "test_agent_manifests_shared_interface",
+        "test_changelog_marks_breaking_changes",
+        "test_docs_cover_single_file_and_layout",
+        "test_frontmatter_names_the_skill",
+        "test_known_limits_single_source",
+        "test_maintain_no_longer_points_at_removed_registries",
+        "test_menu_has_eight_numbered_items",
+        "test_porting_invariants_doc",
+        "test_porting_invariants_reference_real_tests",
+        "test_readme_documents_news_summary_exclusion",
+        "test_readme_documents_utf8_directory_risk",
+        "test_readme_documents_writable_skill_dir",
+        "test_readme_has_no_hardcoded_version",
+        "test_readme_mentions_the_commands",
+        "test_reference_files_exist",
+        "test_repo_ci_and_git_hygiene_files",
+        "test_security_documents_full_text_scan_and_beta7_boundaries",
+        "test_skill_documents_the_stop_protocol",
+        "test_skill_lists_person_enable_disable",
+        "test_skill_points_to_menu_file",
+        "test_trigger_words_are_narrowed",
+        "test_version_files_agree",
+        "test_wording_and_design_notes"
+      ]
+    },
+    {
+      "module": "test_doctor",
+      "tests": [
+        "test_avatar_file_old_snapshots_allowed_and_shape_checked",
+        "test_broken_config_is_detected",
+        "test_corrupt_snapshot_is_detected",
+        "test_doctor_is_green_after_manifest",
+        "test_empty_published_at_is_allowed",
+        "test_manifest_covers_production_files_only",
+        "test_menu_missing_item_is_detected",
+        "test_tampered_template_is_detected",
+        "test_version_mismatch_is_detected"
+      ]
+    },
+    {
+      "module": "test_e2e",
+      "tests": [
+        "test_build_command_scans_snapshots_once",
+        "test_build_does_not_refresh_search_page",
+        "test_build_produces_single_file",
+        "test_build_reads_each_snapshot_once",
+        "test_fetch_then_build_shares_parse_cache",
+        "test_fetch_writes_three_source_trees",
+        "test_new_badge_and_repeat_overwrite",
+        "test_search_refresh_produces_single_file",
+        "test_second_build_gets_next_sequence"
+      ]
+    },
+    {
+      "module": "test_entry_gate",
+      "tests": [
+        "test_after_mark_only_it_waits_for_a_choice",
+        "test_choice_range",
+        "test_choose_unlocks",
+        "test_force_needs_explicit_env",
+        "test_fresh_install_is_blocked",
+        "test_menu_forbids_search",
+        "test_menu_text_is_the_reference_file",
+        "test_returning_user_is_rearmed_every_session",
+        "test_stale_gate_expires_so_schedules_keep_running"
+      ]
+    },
+    {
+      "module": "test_fetch",
+      "tests": [
+        "test_avatar_download_and_snapshot",
+        "test_avatar_download_failure_keeps_old_same_content",
+        "test_avatar_request_failure_does_not_break_fetch",
+        "test_broken_avatar_is_skipped_not_fatal",
+        "test_broken_image_is_skipped_not_fatal",
+        "test_content_type_spoofed_html_is_rejected_by_magic_check",
+        "test_cover_is_content_addressed",
+        "test_dry_run_makes_no_requests",
+        "test_dry_run_reflects_rotation",
+        "test_error_message_not_truncated",
+        "test_failure_writes_nothing_for_that_subject",
+        "test_fetch_error_is_not_retried",
+        "test_fetch_subjects_filters_targets",
+        "test_follow_rotation_covers_all",
+        "test_hot_only_when_no_people",
+        "test_invalid_json_is_not_retried",
+        "test_magic_number_is_authoritative_for_extension",
+        "test_over_limit_message_visible_in_text",
+        "test_retention_runs_after_fetch",
+        "test_retry_policy_does_not_retry_304",
+        "test_retry_policy_does_not_retry_403",
+        "test_retry_policy_retries_429_and_5xx",
+        "test_shared_download_paths_keep_limits_and_batch_stats",
+        "test_spoofed_image_does_not_block_fetch_or_count_as_loaded",
+        "test_success_writes_snapshots_and_state",
+        "test_too_many_people_is_reported",
+        "test_url_cache_skips_second_download"
+      ]
+    },
+    {
+      "module": "test_golden",
+      "tests": [
+        "test_issue_html_is_byte_stable",
+        "test_replace_golden_constants_helper",
+        "test_two_builds_are_identical"
+      ]
+    },
+    {
+      "module": "test_hygiene",
+      "tests": [
+        "test_no_unreferenced_top_level_symbols"
+      ]
+    },
+    {
+      "module": "test_new_and_blocks",
+      "tests": [
+        "test_freshness_label",
+        "test_guid_drift_same_url_is_not_new",
+        "test_hot_is_never_marked_new",
+        "test_new_badge_only_for_unseen_items",
+        "test_no_baseline_is_not_stale",
+        "test_not_fetched_today_is_not_labeled_no_update",
+        "test_old_publish_dates_are_not_filtered",
+        "test_per_person_limit",
+        "test_person_can_appear_in_two_zones",
+        "test_reappear_after_retention_is_new",
+        "test_stale_covers_shown_when_switch_is_off",
+        "test_stale_snapshot_hides_covers",
+        "test_unclassified_holds_people_without_zone"
+      ]
+    },
+    {
+      "module": "test_paths_lock",
+      "tests": [
+        "test_atomic_write_replaces_and_leaves_no_temp",
+        "test_date_and_snapshot_names",
+        "test_lock_is_exclusive",
+        "test_read_json_missing_returns_default",
+        "test_read_json_rejects_broken_file",
+        "test_safe_component_accepts_plain_names",
+        "test_safe_component_rejects_unsafe_names"
+      ]
+    },
+    {
+      "module": "test_release",
+      "tests": [
+        "test_manifest_is_lf_and_stable",
+        "test_pack_allows_empty_runtime_dirs_but_rejects_files",
+        "test_pack_builds_manifest_whitelist_zip",
+        "test_pack_ignores_root_git_but_rejects_nested_git_and_pycache",
+        "test_pack_includes_tests_tools_docs",
+        "test_pack_is_deterministic",
+        "test_pack_rejects_config_json",
+        "test_pack_rejects_manifest_hash_mismatch",
+        "test_pack_reports_extra_count",
+        "test_verify_accepts_fresh_pack_and_tag",
+        "test_verify_detects_duplicate_entries",
+        "test_verify_detects_manifest_mismatch_inside_zip",
+        "test_verify_detects_missing_and_extra_files",
+        "test_verify_detects_tag_and_count_mismatch",
+        "test_verify_detects_tampered_file",
+        "test_verify_detects_trailing_bytes",
+        "test_verify_rejects_forbidden_under_extra_prefix",
+        "test_verify_rejects_zip_comment",
+        "test_verify_reports_corrupt_compressed_data_without_traceback",
+        "test_verify_sha256_anchor",
+        "test_verify_turns_zlib_error_into_problem"
+      ]
+    },
+    {
+      "module": "test_render",
+      "tests": [
+        "test_apple_design_core_logic_and_no_copy",
+        "test_avatar_fallback_when_missing",
+        "test_cards_carry_data_id",
+        "test_cover_budget_degrades_to_text_cards",
+        "test_cross_zone_person_shares_one_detail",
+        "test_detail_covers_use_separate_budget",
+        "test_detail_items_capped_at_twenty",
+        "test_empty_database_still_builds",
+        "test_existing_issue_is_never_overwritten",
+        "test_images_are_inlined_and_deduplicated",
+        "test_layout_controls_and_assets",
+        "test_media_asset_rejects_spoofed_extension",
+        "test_missing_template_is_an_error",
+        "test_missing_ui_script_is_an_error",
+        "test_not_fetched_block_is_labelled_truthfully",
+        "test_page_data_and_details",
+        "test_page_data_limit_and_script_escape",
+        "test_page_size_limit",
+        "test_person_avatar_and_detail_view",
+        "test_person_name_is_searchable",
+        "test_placeholder_like_content_is_never_rescanned",
+        "test_second_date_restarts_sequence",
+        "test_sequence_increments",
+        "test_single_file_has_no_external_reference",
+        "test_stale_hot_is_labelled",
+        "test_twenty_by_twenty_fixture_has_compact_initial_output",
+        "test_unfilled_placeholder_is_an_error",
+        "test_write_failure_leaves_no_partial_file"
+      ]
+    },
+    {
+      "module": "test_safe_http",
+      "tests": [
+        "test_304_is_not_success",
+        "test_body_cap_and_expired_deadline",
+        "test_credentials_in_url_rejected",
+        "test_decode_text_encoding_fallback",
+        "test_http_error_message_has_no_dead_switch",
+        "test_http_is_rejected_by_default",
+        "test_https_is_allowed",
+        "test_limits_are_unchanged",
+        "test_loopback_host_is_blocked_before_connecting",
+        "test_mixed_dns_rejected_and_duplicate_addresses_ordered",
+        "test_no_http_dead_path_or_allow_http_parameter",
+        "test_only_80_and_443",
+        "test_other_schemes_rejected",
+        "test_private_addresses_are_not_public",
+        "test_redirect_limit",
+        "test_redirect_targets_are_revalidated",
+        "test_request_timeout_is_total_deadline_not_idle_timeout",
+        "test_user_agent_carries_version"
+      ]
+    },
+    {
+      "module": "test_search",
+      "tests": [
+        "test_bad_timestamp_does_not_crash",
+        "test_deep_link_uses_existing_page",
+        "test_disabled_person_is_excluded",
+        "test_duplicate_ids_newest_snapshot_and_last_entry_win",
+        "test_equal_timestamp_order_preserves_snapshot_order",
+        "test_javascript_url_dropped_on_read",
+        "test_layout_change_forces_rewrite_and_missing_layout_errors",
+        "test_missing_file_is_recreated",
+        "test_missing_timestamp_sorts_last",
+        "test_old_data_is_excluded",
+        "test_order_is_newest_first",
+        "test_placeholder_like_content_is_not_replaced",
+        "test_refresh_writes_single_file",
+        "test_removed_person_is_excluded",
+        "test_safe_timestamp_and_https_url",
+        "test_script_tag_is_escaped",
+        "test_search_cover_card_and_error_fallback",
+        "test_search_covers_are_inlined",
+        "test_search_template_unknown_placeholder_errors",
+        "test_template_change_forces_rewrite",
+        "test_truncation_is_reported",
+        "test_write_failure_keeps_previous_file",
+        "test_zones_are_attached"
+      ]
+    },
+    {
+      "module": "test_sources",
+      "tests": [
+        "test_bilibili_avatar_helpers",
+        "test_bilibili_bvid_fallback_goes_through_safe_url",
+        "test_bilibili_cover_headers",
+        "test_bilibili_parses_videos",
+        "test_bilibili_rejects_error_payload",
+        "test_bilibili_request_shape",
+        "test_douyin_parses_hot_words",
+        "test_douyin_rejects_error_payload",
+        "test_https_url_upgrades_and_rejects",
+        "test_invisible_bidi_and_zero_width_chars_are_stripped",
+        "test_rss_feed_avatar_sources_and_fallbacks",
+        "test_rss_guid_becomes_native_id",
+        "test_rss_missing_pubdate_is_not_invented",
+        "test_rss_parses_feed",
+        "test_rss_rejects_doctype_after_long_comment",
+        "test_rss_rejects_dtd",
+        "test_rss_rejects_entity_after_long_comment"
+      ]
+    }
+  ]
+}

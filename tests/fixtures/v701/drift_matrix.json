@@ -1,0 +1,232 @@
+[
+  {
+    "scenario": "identical_item_next_day",
+    "day1": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "day2": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "same-id": {
+        "is_new": false,
+        "title": "同一篇",
+        "summary": "摘要一",
+        "url": "https://example.com/p/1"
+      }
+    }
+  },
+  {
+    "scenario": "guid_drift_same_url",
+    "day1": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "day2": [
+      [
+        "71c003c07069f58d",
+        "g2",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "71c003c07069f58d": {
+        "is_new": false,
+        "title": "同一篇",
+        "summary": "摘要一",
+        "url": "https://example.com/p/1"
+      }
+    }
+  },
+  {
+    "scenario": "url_drift_same_id",
+    "day1": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "day2": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/2",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "same-id": {
+        "is_new": false,
+        "title": "同一篇",
+        "summary": "摘要一",
+        "url": "https://example.com/p/2"
+      }
+    }
+  },
+  {
+    "scenario": "title_drift_same_id",
+    "day1": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "day2": [
+      [
+        "same-id",
+        "g1",
+        "同一篇（改标题）",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "same-id": {
+        "is_new": false,
+        "title": "同一篇（改标题）",
+        "summary": "摘要一",
+        "url": "https://example.com/p/1"
+      }
+    }
+  },
+  {
+    "scenario": "summary_drift_same_id",
+    "day1": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "day2": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要二",
+        "https://example.com/p/1",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "same-id": {
+        "is_new": false,
+        "title": "同一篇",
+        "summary": "摘要二",
+        "url": "https://example.com/p/1"
+      }
+    }
+  },
+  {
+    "scenario": "brand_new_item",
+    "day1": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "day2": [
+      [
+        "brand-new",
+        "g9",
+        "全新",
+        "全新摘要",
+        "https://example.com/p/9",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "brand-new": {
+        "is_new": true,
+        "title": "全新",
+        "summary": "全新摘要",
+        "url": "https://example.com/p/9"
+      }
+    }
+  },
+  {
+    "scenario": "first_ever_snapshot_all_new",
+    "day1": [],
+    "day2": [
+      [
+        "brand-new",
+        "g9",
+        "全新",
+        "全新摘要",
+        "https://example.com/p/9",
+        "2026-06-10T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "brand-new": {
+        "is_new": true,
+        "title": "全新",
+        "summary": "全新摘要",
+        "url": "https://example.com/p/9"
+      }
+    }
+  },
+  {
+    "scenario": "reappear_without_history_is_new",
+    "day1": [],
+    "day2": [
+      [
+        "same-id",
+        "g1",
+        "同一篇",
+        "摘要一",
+        "https://example.com/p/1",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "expected": {
+      "same-id": {
+        "is_new": true,
+        "title": "同一篇",
+        "summary": "摘要一",
+        "url": "https://example.com/p/1"
+      }
+    }
+  }
+]

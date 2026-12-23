@@ -1,5 +1,80 @@
 # 变更记录
 
+## 8.0.0 — 2026-12-23
+
+正式版：由 8.0.0beta3 收敛版本号与文档；分层架构、9 份 Schema、5 份 ADR、staging/journal、冻结渲染与 beta3 的全部修复保持不变，日期页 golden HTML/DATA 两哈希仍与 v7.0.1 一致，未改动 CLI、数据格式或页面行为。
+
+### 变更
+
+- 所有版本号统一为 8.0.0：`VERSION`、`manifest.json`、`pyproject.toml`、`SKILL.md`、`scripts/shared/constants.py` 的 USER_AGENT、`scripts/cli.py` DESCRIPTION、`SECURITY.md` / `references/manual.md` / `references/maintain.md` / `docs/porting-invariants-v701.md`、ADR 状态与测试断言；发布包文件名去 beta 后缀（`dailybrief-8.0.0.zip`，tag `v8.0.0`）。
+- README 对齐 v7.0.1 的中英双语结构、核心卖点与使用指南风格，仅按 v8 事实做最小更新：Python 3.11+ 与 `requirements.lock` 安装（Pillow 可选，`requirements-image.lock`）、v8 的 14 个顶层命令（`menu` / `web-read` / `render` / `check` / `run` 示例）、单文件产物体积口径（通常数百 KB 至约 2 MB，硬上限 4 MB），并补充开发者离线测试与发布校验命令。
+- 修正 `test_time_parsing_helpers` 对 +08 时区的硬编码，改为按运行环境本地时区换算出预期日期，兼容 GitHub Actions UTC runner。
+- 三份依赖锁文件（`requirements.lock` / `requirements-image.lock` / `requirements-dev.lock`）补齐 Windows 下 click 的依赖 `colorama==0.4.6`（含 PyPI 哈希与 `platform_system == "Windows"` 标记），修复 Windows 上哈希校验模式安装报错。
+- 发布工具排除仓库专用 `.github/`、`.gitignore`，并像 v7 一样允许仓库根目录存在 `.git`（跳过不打包，嵌套 `.git` 仍拒绝）；与 design-notes 中「Git/CI 另行添加且不入 manifest」的约定一致。仓库根目录带 CI 配置时 `build_manifest.py`、`pack.py` 与 `verify_release.py` 仍产出与校验 141 文件的发布包。
+- 本发布包不包含 `config.json`、`database/`、`result/`、日志、缓存或密钥。CLI 命令/参数/JSON 字段/错误码/退出码、config.json 与快照 schema 与 8.0.0beta3 一致。
+
+## 8.0.0beta3 — 2026-12-22
+
+独立审查驱动的修复版。保留 beta2 的分层、9 份 Schema、5 份 ADR、staging/journal 和冻结渲染架构；通用能力继续适配成熟库，没有为“简洁”删层，也没有引入新框架。
+
+### 优先问题与安全修复
+
+- **P1 热榜参考系**：diff 与 update 共用 `select_hot_reference`，当日最后快照损坏时一致回退昨日；提交前重算最终 items 指纹并与 diff 规划比对，防止 first_seen 漂移或指纹失真。用户提供的完整管线复现脚本两项断言均通过，并加入项目内集成回归。
+- **P2 时间格式校验**：新增 `rfc3339-validator==0.1.4` 与实际需要的 `six==1.17.0` 传递依赖，三份锁文件均带 PyPI 哈希；Schema 适配器缺少 date-time checker 时明确报错，`check` 同步检查，不再静默接受非法时间。
+- **P3 IPv6**：规范化 URL 与 HTTP Host 恢复 IPv6 字面量的 `[]`，DNS 钉扎/SNI 仍使用裸 host；修复 IPv6 重定向拼接被误判端口的问题。
+- **P4 搜索回退**：优先使用索引结束日对应页面；没有对应页时复用仓储的 `newest_issue()`，按日期与整数期号选最新，不再把第 2 期字典序误选在第 10 期之后。
+- **A1/A2 网络策略**：HTTPS-only 同步收紧为仅 443；跨源重定向从三个黑名单头改为安全头白名单，自定义 `X-API-Key`、Cookie、Authorization 等不得外带。连接池创建/关闭增加线程锁，容量对齐抓取并发；`Retry-After` 支持数字秒与 HTTP-date，默认 6 秒 cap 和总 deadline 保持不变。
+
+### 次级修复与文档
+
+- 修复空数据库日期页和搜索空态仍提示旧 `fetch` 命令的问题，统一指向 `web-read` / `run`；只有 `search.js` 的这段文案发生有意变化，其 fixed-assets 夹具同步更新，日期页 golden HTML/DATA 两哈希不变。
+- `gate_epoch` 现在由 update 实际复核：首次提交与 prepared 恢复检测门禁重武装，applying 恢复仍可完成；损坏 `_state.json` 不再被 commit fail-open 当作空状态。
+- 发布校验把加密 ZIP 等触发的 `RuntimeError` 转为结构化错误；快照提交校验并原样写入已哈希字节，不再 decode 后重新 dumps；当日第 1000 份快照在规划阶段明确报 999 上限，不生成随后才被路径校验拒绝的文件名。
+- 图片缓存存在性使用 stat，魔数检查只读 16 字节文件头，不再为缓存命中读取整图；SKILL 图片阶段说明改为 grab 归一化、render 只读内联。
+- 用户可见字符串与前端模板纳入旧命令卫生扫描；README 明确 v7（Python 3.8+、零依赖）到 v8（Python 3.11+、锁定依赖）的迁移差异，并区分技能 ZIP 本体与 HTML 产物的体积口径。
+- 本轮仍是 beta：未执行正式版收敛、打 tag、push 或 GitHub Release；真机系统浏览器与微信内置浏览器验证需在物理设备上另行完成，离线测试不能替代该项。
+
+## 8.0.0beta2 — 2026-12-22
+
+基于 beta 实包核查的修复版；前端模板、HTML/CSS/JS 与 v7.0.1 golden 均未改动。
+
+### 修复与加固
+
+- 修复热榜无真实发布时间导致的内容指纹随时钟漂移：同一热榜条目沿用首次见到的时间，重复 `run` 不再错误新增快照；新增、消失和内容变化仍按原规则处理。
+- `web-read`、`grab`、`run` 的全局 filelock 不再覆盖网络请求；`render`、搜索刷新与 `cleanup --apply` 也不持有全局锁执行 Pillow 解码/重编码。锁只保护配置/状态读取、基线校验、期号分配与原子提交。
+- `web-read --stdout` 与正常抓取共用来源、重试和 Schema 逻辑，但不创建 run、不写 staging；它与 `--dry-run` 均为纯读路径，连 `.dailybrief.lock` 也不创建。staging meta 补齐 `gate_epoch`、`selection_mode`、`expires_at`，启用 JSON Schema 时间格式检查。
+- 损坏 staging 时间戳不再 fail-open；cleanup 报告并保护无法解析的 run，且永不删除带未完成 commit journal 的 run。
+- RSS/Atom 只把 defusedxml 已验证树的规范化结果交给 feedparser；B 站与抖音响应结构改为严格校验。抖音校验顶层 `active_time` 与响应时间，拒绝明显陈旧或异常未来的缓存。
+- 修复 DNS/IP 钉扎时 Host 被 urllib3 写成 IP 的问题：每跳显式使用原始域名，跨域重定向重新计算并清除敏感头；真实抖音请求已验证恢复 200。重试状态收敛为 429/500/502/503/504；`grab` 默认及最大网络下载预算为 300 张，且必须先有 diff；内部错误默认不输出 traceback，仅 `--debug` 开启。
+- 新目录的 `--force` 现在实际要求 `DAILYBRIEF_ALLOW_FORCE=1`，已有目录仍按用户明确指令执行；版本、UA、文档和发布工具统一为 8.0.0beta2。
+- 补齐核心/图片/开发锁文件的传递依赖与包哈希；新增纯 stdout、锁作用域、门禁双确认、陈旧热榜、RSS 双解析和 journal 清理保护回归测试。
+
+## 8.0.0beta — 2026-12-22
+
+分层重构 beta：行为契约、固定资产、磁盘格式与 v7 7.0.1 保持一致（golden HTML/DATA 两哈希逐字节相同），CLI 重排为 14 个顶层命令；产品功能与已知限制以本节与下方 v7 历史为准。Python 运行时基线提升到 3.11+。
+
+### 架构变化（相对 v7）
+
+- 单一巨型脚本拆为五层：`scripts/domain/`（identity、models、config_rules、snapshot_rules、diff_rules、rotation、gate、state、errors）、`scripts/ports/`（Clock、HttpClient、Repository、Staging、MediaProcessor 协议）、`scripts/adapters/`（atomic_fs、lock_filelock、schema_jsonschema、images_pillow、json_repository、ssrf_policy、http_urllib3、retry_tenacity、feed_secure、staging_store、commit_journal、sources/{bilibili,douyin,rss}）、`scripts/presentation/`（composer、page_data、inline_media、renderer）、`scripts/usecases/`（web_read、compute_diff、grab_media、commit_update、render_issue、refresh_search、inspect_data、maintain_data、run_today）、`scripts/commands/`（14 个 Click 命令）与 `scripts/bootstrap.py`（AppContext 装配）。依赖方向单向：`commands → usecases → domain / ports ← adapters`。
+- 通用能力全部适配成熟库，不再自研：click（CLI）、urllib3（唯一 HTTP 出口，手写 TLS 上下文 + DNS 钉扎 + 逐跳复验，SSRF 策略见 `adapters/ssrf_policy.py`）、tenacity（重试与 Retry-After）、feedparser + defusedxml（RSS/Atom；解析前拒 DOCTYPE/ENTITY，深度 ≤64、条数 ≤100）、filelock（跨进程写锁）、jsonschema（9 份 draft 2020-12 Schema 每次写入校验）、Pillow（可选：魔数识别与缩略图重编码）。
+- 抓取与渲染分离为显式 staging 管线：`database/staging/<run_id>/`（meta.json → web.json → diff.json → batch.json + media/ → commit.json）；`update` 通过 commit journal（`prepared → applying → data_committed → committed`）幂等提交并支持每个中断点的断点续作；staging TTL 30 分钟，基线（配置 sha256 / store baseline）变化即 `E_RUN_STALE`。
+- 网络与图片下载不持有全局写锁；写配置、写快照、提交在同一 filelock 锁内完成，锁超时返回 `E_BUSY`（不再误报门禁错误）。
+- 发布链重写：`tools/build_manifest.py` 覆盖 tests/tools/docs/锁文件；`tools/pack.py` 白名单扫描、拒绝运行时数据/缓存/符号链接/陈旧 manifest，确定性 ZIP（固定时间戳/权限/全局排序）；`tools/verify_release.py` 校验 EOCD（拒注释与尾部数据）、CRC、重复与未规范化路径（`..`、反斜杠、盘符、绝对路径、NUL）、符号链接条目、压缩比与总量、逐文件 SHA-256 与版本/tag。
+
+### CLI 变化（不兼容 v7 旧命令）
+
+- 统一入口仍为 `python3 scripts/cli.py [--json] [--debug] <command>`；`--json` 可放任意位置；14 个顶层命令：`menu`、`people`、`zones`、`settings`、`inspect`、`web-read`、`diff`、`grab`、`update`、`render`、`search`、`cleanup`、`check`、`run`。v7 的 `entry` / `fetch` / `build` / `edit` / `show` / `doctor` / `list` 不再作为命令存在，分别由 `menu`、`web-read`、`render`、`people|zones|settings`、`inspect`、`check`、`inspect --what list` 取代。
+- 退出码统一：成功/部分成功/合法空结果 0；全部来源失败 `E_FETCH_ALL`、参数/配置/门禁/SSRF/过期/陈旧/锁/IO 等预期错误 2 且输出结构化 JSON；发布校验失败 1；`--debug` 才在 stderr 输出 traceback。
+- `run` 固定编排 `门禁 → web-read → diff → grab → update(committed) → render`，任一步失败保留 run 与证据，不渲染旧数据冒充成功；全部来源失败退出 2；部分成功 `partial=true`；空结果 `empty=true` 不与失败混淆。
+- `web-read --dry-run` 零网络、零 run、零配置修改；`render --run` 不读未提交 staging；`render --date` / `--latest` 只读已提交快照且不联网、不依赖 SQLite。
+
+### 数据与行为
+
+- v7 行为契约、盘格式、身份/UID/URL/name 向量、`stable_id`/fingerprint、漂移矩阵、保留期边界、config/state/snapshot schema 与 v7.0.1 冻结契约一致（`tests/contract/`、`tests/fixtures/v701/`）；v7 的 283 个旧测试逐项映射到 v8 测试（`docs/behavior-matrix.md` / `.json`，由 `tests/legacy_v701/` 校验无缺口）。
+- 修复与明确语义：`gate.decide` 同样拦截尚未 `menu --mark-only` 的首次使用（first-run），30 分钟 TTL 自动放行；`douyin` 适配器接受 `word_list=[]` 的合法空结果；同日重复抓取在 fingerprint 相同且显式 overwrite 时允许覆盖目标快照（断点恢复可重写），不再被 journal 的冲突保护误拒。
+- 已知限制（beta）：三个数据源均为非公开接口/第三方 feed，无稳定性保证；beta 不引入 SQLite 索引，全库搜索仍走 JSON 快照扫描（5000 条上限）；沙箱环境真实 HTTPS 远端普遍 403，`tools/live_canary.py` 未在本环境实测（需显式 `--allow-network`）；不支持 gzip 响应（固定 identity）；中文目录名「热榜」「up主」沿用 v7。
+- beta 包不包含 `config.json`、`database/`、`result/`、日志、缓存或密钥；未自行打 tag、push 或创建 Release。
+
 ## 7.0.1 — 2026-12-18
 
 CI 与构建修复版；产品功能与 7.0.0 一致，CLI 命令/参数/JSON 字段/错误码/退出码、config.json 与快照 schema 均不变。
