@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -19,20 +21,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Explicit pairs: Python 3.8 has no build for Ubuntu 26.04, and the
-        # macOS arm64 hosted runners are capacity constrained, so use the
-        # Intel (x64) macOS runner for both Python versions.
         include:
           - os: ubuntu-24.04
-            python-version: "3.8"
+            python-version: "3.11"
           - os: ubuntu-26.04
             python-version: "3.12"
           - os: windows-latest
-            python-version: "3.8"
+            python-version: "3.11"
           - os: windows-latest
             python-version: "3.12"
           - os: macos-15-intel
-            python-version: "3.8"
+            python-version: "3.11"
           - os: macos-15-intel
             python-version: "3.12"
     steps:
@@ -40,14 +39,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install locked dev dependencies
+        run: python -m pip install -r requirements-dev.lock
       - name: Run unit tests (offline)
         run: python tests/run_tests.py
       - name: Check manifest drift
         run: |
           python tools/build_manifest.py
           git diff --exit-code -- manifest.json
-      - name: Doctor check
-        run: python scripts/cli.py doctor check
+      - name: Environment check
+        run: python scripts/cli.py check --json
       - name: Read VERSION
         id: version
         shell: python
@@ -59,11 +60,11 @@ jobs:
               handle.write("version=%s\n" % version)
       - name: Pack and verify release zip
         run: |
-          python tools/pack.py --out dist/dailybrief-${{ steps.version.outputs.version }}.zip --tag v${{ steps.version.outputs.version }}
-          python tools/verify_release.py --zip dist/dailybrief-${{ steps.version.outputs.version }}.zip --tag v${{ steps.version.outputs.version }}
+          python tools/pack.py --out "${{ runner.temp }}/dailybrief-${{ steps.version.outputs.version }}.zip" --tag v${{ steps.version.outputs.version }}
+          python tools/verify_release.py "${{ runner.temp }}/dailybrief-${{ steps.version.outputs.version }}.zip" --tag v${{ steps.version.outputs.version }}
       - name: Upload release zip artifact
         if: matrix.os == 'ubuntu-26.04' && matrix.python-version == '3.12'
         uses: actions/upload-artifact@v4
         with:
           name: dailybrief-release-zip
-          path: dist/dailybrief-*.zip
+          path: ${{ runner.temp }}/dailybrief-*.zip
