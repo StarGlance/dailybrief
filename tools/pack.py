@@ -29,8 +29,8 @@ FORBIDDEN_TOP = {"config.json", "database", "result", "staging", "dist", ".git",
 FORBIDDEN_ANY = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".venv", "venv"}
 FORBIDDEN_NAMES = {".dailybrief.lock", ".DS_Store", "config.json"}
 FORBIDDEN_SUFFIXES = (".pyc", ".pyo", ".log", ".tmp", ".swp", ".swo", ".bak", "~")
-# 仓库专用文件：仅存在于 GitHub 仓库根目录，不进入 manifest 与发布 zip
-REPO_ONLY_PATHS = {".github", ".gitignore"}
+# 仓库专用路径：仅存在于 GitHub 仓库根目录，不进入 manifest 与发布 zip（嵌套 .git 仍拒绝）
+REPO_ONLY_PATHS = {".github", ".gitignore", ".git"}
 
 
 def _forbidden_reason(rel: str) -> str:

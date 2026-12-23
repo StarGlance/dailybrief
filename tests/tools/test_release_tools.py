@@ -143,9 +143,11 @@ def test_repo_only_files_excluded_from_manifest_and_pack(tmp_path):
     root = make_skill(tmp_path)
     _write(root / ".github" / "workflows" / "ci.yml", "name: CI\n")
     _write(root / ".gitignore", "config.json\n")
+    _write(root / ".git" / "HEAD", "ref: refs/heads/main\n")
     manifest = build_manifest.build_manifest(root)
     paths = {row["path"] for row in manifest["files"]}
     assert ".gitignore" not in paths and not any(p.startswith(".github/") for p in paths)
+    assert not any(p == ".git" or p.startswith(".git/") for p in paths)
     out = tmp_path / "dist" / "repo.zip"
     packed = pack_mod.pack(root, out)
     check = verify_release.verify(out, packed["sha256"], "v8.0.0")
@@ -154,6 +156,7 @@ def test_repo_only_files_excluded_from_manifest_and_pack(tmp_path):
         names = archive.namelist()
     assert "dailybrief/.gitignore" not in names
     assert not any(name.startswith("dailybrief/.github/") for name in names)
+    assert not any(name == "dailybrief/.git/HEAD" or name.startswith("dailybrief/.git/") for name in names)
 
 
 # ---------------- pack + verify 正常路径 ----------------
