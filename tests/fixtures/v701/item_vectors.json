@@ -1,0 +1,86 @@
+{
+  "stable_id": [
+    {
+      "input": {
+        "source": "bilibili",
+        "native_id": "BV1aa411c7d1",
+        "url": "https://www.bilibili.com/video/BV1aa411c7d1",
+        "title": "示例标题",
+        "summary": "简介"
+      },
+      "expected": "456dea9fa3dd6c59"
+    },
+    {
+      "input": {
+        "source": "bilibili",
+        "native_id": "",
+        "url": "https://example.com/p?utm_source=x&b=2",
+        "title": "标题",
+        "summary": ""
+      },
+      "expected": "8ba1d9961c137d2f"
+    },
+    {
+      "input": {
+        "source": "rss",
+        "native_id": "guid-1",
+        "url": "https://example.com/post-1",
+        "title": "文章一",
+        "summary": "摘要一"
+      },
+      "expected": "a55bb2309b316218"
+    },
+    {
+      "input": {
+        "source": "rss",
+        "native_id": "",
+        "url": "",
+        "title": "仅标题",
+        "summary": "仅有摘要"
+      },
+      "expected": "db989539655ac355"
+    },
+    {
+      "input": {
+        "source": "rss",
+        "native_id": "",
+        "url": "",
+        "title": "仅标题",
+        "summary": ""
+      },
+      "expected": "6a1d43a4913cd30c"
+    },
+    {
+      "input": {
+        "source": "douyin_hot",
+        "native_id": "hot-001",
+        "url": "https://www.douyin.com/search/%E7%83%AD",
+        "title": "热榜第一词",
+        "summary": ""
+      },
+      "expected": "a05f3fb3e8a8be49"
+    }
+  ],
+  "content_fingerprint": {
+    "items": [
+      [
+        "a-1",
+        "标题一",
+        "2026-06-10T12:00:00+08:00"
+      ],
+      [
+        "a-0",
+        "标题零",
+        "2026-06-09T12:00:00+08:00"
+      ]
+    ],
+    "expected": "54e3e58f1c4d61ca72d71e5c8ec4c941ee3e7816"
+  },
+  "content_key": {
+    "input": [
+      "标题",
+      "摘要"
+    ],
+    "expected": "ed8798a6fbac164a814d41a4425461a46a3cf7b8"
+  }
+}

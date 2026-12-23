@@ -1,0 +1,73 @@
+{
+  "normalize_url": {
+    "https://example.com/feed?utm_source=x&b=2&a=1": "https://example.com/feed?a=1&b=2",
+    "//example.com/a.jpg": "https://example.com/a.jpg",
+    "https://Example.COM:443/path?from=abc&x=1": "https://example.com/path?x=1",
+    "https://example.com:8443/p?a=1": "https://example.com:8443/p?a=1",
+    "HTTP://example.com/": "http://example.com/",
+    "": "",
+    "https://example.com/path?%E4%B8%AD=1": "https://example.com/path?%E4%B8%AD=1"
+  },
+  "parse_bilibili_mid": {
+    "1001": "1001",
+    "https://space.bilibili.com/1001": "1001",
+    "space.bilibili.com/1001": "",
+    "https://m.bilibili.com/space/1001": "",
+    "https://example.com/1001": "",
+    "abc": "",
+    "": ""
+  },
+  "rss_feed_key": {
+    "https://example.com/feed": "example-com-2455a093",
+    "https://example.com/feed?utm_source=x": "example-com-2455a093",
+    "https://example.com/feed/": "example-com-b17d8985"
+  },
+  "rss_slug": {
+    "https://example.com/feed": "example-com",
+    "https://新闻.example.com/rss": "example-com",
+    "": "feed"
+  },
+  "person_identity": [
+    [
+      "bilibili",
+      "1001",
+      "",
+      "bilibili:1001"
+    ],
+    [
+      "bilibili",
+      "",
+      "https://space.bilibili.com/1001",
+      "bilibili:1001"
+    ],
+    [
+      "rss",
+      "",
+      "https://example.com/feed",
+      "rss:example-com-2455a093"
+    ],
+    [
+      "douyin_hot",
+      "hot",
+      "",
+      ""
+    ]
+  ],
+  "subject_dir_name": [
+    [
+      "douyin_hot",
+      "hot",
+      "hot"
+    ],
+    [
+      "bilibili",
+      "bilibili:1001",
+      "1001"
+    ],
+    [
+      "rss",
+      "rss:example-com-abcd",
+      "example-com-abcd"
+    ]
+  ]
+}

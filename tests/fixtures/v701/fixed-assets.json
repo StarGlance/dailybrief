@@ -1,0 +1,38 @@
+{
+  "assets/template/app.js": {
+    "sha256": "c0d1f3b98d3ce835b1aab131516c079390f8b7f6ae2a33045616689623e0bb6f",
+    "bytes": 9528
+  },
+  "assets/template/page.html": {
+    "sha256": "7f759c1b664a0ef2b407ef61e3080c968d2578b8a3bc1cd1b98e3cbe7cadc447",
+    "bytes": 1792
+  },
+  "assets/template/search.html": {
+    "sha256": "6d3f57d21c79c2674bc144e1abddb18f82714353931d4a9671ec307f95b395d5",
+    "bytes": 1561
+  },
+  "assets/template/search.js": {
+    "sha256": "62fac5bc46653a0d357c431e3c0538131d3c34f72fb3aaef19531212f91f2118",
+    "bytes": 2659
+  },
+  "assets/template/style.css": {
+    "sha256": "86bfc831f132f7540a3aad878b4769ea93d3a0fcadc4524c9b49adb526bbe004",
+    "bytes": 17858
+  },
+  "assets/template/ui.js": {
+    "sha256": "843b77ef91efb957efc4359929f1de05899cfb9024b39ae3fed876d915794390",
+    "bytes": 9844
+  },
+  "references/menu.md": {
+    "sha256": "42903b8c18c9943e46f65e9b06b8588e8dbcbe5fa7bd3542011d6e6e86a04300",
+    "bytes": 662
+  },
+  "LICENSE": {
+    "sha256": "335e2cb601ea5390003a8920e76557eb0fab5c08ba7e28489560b86a841356b1",
+    "bytes": 1067
+  },
+  ".gitattributes": {
+    "sha256": "31cf31f6f97e7461bd0df73ea4cb5110909c1f8682ee1629f222e901023253e5",
+    "bytes": 225
+  }
+}

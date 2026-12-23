@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "last_fetch_at": "2026-06-10T08:00:00+08:00",
+  "retention_days": 30,
+  "people_cursor": 0,
+  "subjects": [
+    {
+      "source": "bilibili",
+      "key": "bilibili:1000001",
+      "name": "示例UP主",
+      "items": 1,
+      "error": ""
+    }
+  ]
+}

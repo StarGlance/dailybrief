@@ -1,0 +1,9 @@
+{
+  "status_code": 0,
+  "word_list": [
+    {"word": "热榜第一词", "hot_value": 99887766, "sentence_id": "hot-001"},
+    {"word": "热榜第二词", "hot_value": 88776655, "sentence_id": "hot-002"},
+    {"word": "热榜第三词", "hot_value": 77665544, "sentence_id": "hot-003"},
+    {"word": "热榜第四词", "hot_value": 66554433, "sentence_id": "hot-004"}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "people_count": 4,
+  "identities": [
+    "bilibili:1001",
+    "bilibili:1002",
+    "bilibili:1003",
+    "rss:example-com-2455a093"
+  ],
+  "resolve_any": {
+    "bilibili:1001": "bilibili:1001",
+    "1002": "bilibili:1002",
+    "https://space.bilibili.com/1003": "bilibili:1003",
+    "https://example.com/feed": "rss:example-com-2455a093",
+    "https://example.com/feed/../feed": "",
+    "订阅": "rss:example-com-2455a093",
+    "同名": "",
+    "不存在": "",
+    "甲": "bilibili:1001"
+  },
+  "people_after_rename": {
+    "action": "updated",
+    "name": "甲改名",
+    "count": 4
+  }
+}

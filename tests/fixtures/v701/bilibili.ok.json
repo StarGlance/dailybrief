@@ -1,0 +1,13 @@
+{
+  "code": 0,
+  "message": "0",
+  "data": {
+    "list": {
+      "vlist": [
+        {"bvid": "BV1aa411c7d1", "title": "第一条视频：示例标题", "description": "第一条视频的简介文本。", "pubdate": 1765000000, "pic": "http://i0.hdslb.com/bfs/archive/aaa.jpg", "author": "示例UP主"},
+        {"bvid": "BV1aa411c7d2", "title": "第二条视频：示例标题", "description": "第二条视频的简介文本。", "pubdate": 1765100000, "pic": "http://i0.hdslb.com/bfs/archive/bbb.jpg", "author": "示例UP主"},
+        {"bvid": "BV1aa411c7d3", "title": "第三条视频：示例标题", "description": "第三条视频的简介文本。", "pubdate": 1765200000, "pic": "", "author": "示例UP主"}
+      ]
+    }
+  }
+}

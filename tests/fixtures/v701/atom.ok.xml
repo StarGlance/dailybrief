@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom 示例</title>
+  <icon>/static/icon.png</icon>
+  <entry>
+    <title>Atom 文章一</title>
+    <link href="https://example.com/atom/1"/>
+    <id>urn:atom:1</id>
+    <updated>2026-06-10T08:00:00Z</updated>
+    <summary>Atom 摘要一</summary>
+    <author><name>作者甲</name></author>
+  </entry>
+  <entry>
+    <title>Atom 文章二</title>
+    <link href="/atom/2"/>
+    <id>urn:atom:2</id>
+    <published>2026-06-09T08:00:00+08:00</published>
+    <content type="html">&lt;p&gt;内容&lt;/p&gt;&lt;img src="https://example.com/i.png"&gt;</content>
+  </entry>
+</feed>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>示例订阅</title>
+    <link>https://example.com/blog</link>
+    <description>用于测试的订阅源</description>
+    <item>
+      <title>订阅文章一：标题</title>
+      <link>https://example.com/blog/post-1</link>
+      <guid>https://example.com/blog/post-1</guid>
+      <description><![CDATA[<p>第一篇文章的摘要。</p><img src="https://example.com/img/one.png">]]></description>
+      <pubDate>Mon, 01 Dec 2025 10:00:00 +0800</pubDate>
+    </item>
+    <item>
+      <title>订阅文章二：标题</title>
+      <link>https://example.com/blog/post-2</link>
+      <guid>https://example.com/blog/post-2</guid>
+      <description>第二篇文章的摘要。</description>
+      <pubDate>Tue, 02 Dec 2025 11:30:00 +0800</pubDate>
+    </item>
+    <item>
+      <title>订阅文章三：标题</title>
+      <link>https://example.com/blog/post-3</link>
+      <guid>https://example.com/blog/post-3</guid>
+      <description>第三篇文章的摘要。</description>
+      <pubDate>Wed, 03 Dec 2025 09:15:00 +0800</pubDate>
+    </item>
+  </channel>
+</rss>
