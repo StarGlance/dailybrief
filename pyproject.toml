@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dailybrief"
+version = "8.0.0"
+description = "DailyBrief 每日社媒简报：抖音热榜 / B 站 UP / RSS 的本地单文件日报与全库搜索"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "StarGlance" }]
+dependencies = [
+    "click==8.2.1",
+    "urllib3==2.8.1",
+    "feedparser==6.0.14",
+    "defusedxml==0.7.1",
+    "filelock==4.6.1",
+    "jsonschema==4.26.0",
+    "rfc3339-validator==0.1.4",
+    "tenacity==9.2.1",
+]
+
+[project.optional-dependencies]
+image = ["Pillow==10.4.0"]
+dev = [
+    "pytest==9.2.0",
+    "hypothesis==6.177.1",
+    "pytest-cov==7.1.0",
+    "Pillow==10.4.0",
+]
+
+[tool.setuptools]
+py-modules = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::UserWarning:zipfile"]
+
+[tool.coverage.run]
+source = ["scripts"]
+omit = ["scripts/**/__pycache__/*"]

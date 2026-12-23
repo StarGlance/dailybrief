@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyBrief config.json",
+  "type": "object",
+  "required": [
+    "version",
+    "onboarding",
+    "settings",
+    "people",
+    "zones"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "onboarding": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "menu_version",
+        "seen_at",
+        "awaiting_choice",
+        "awaiting_since",
+        "choice",
+        "chosen_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "menu_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "seen_at": {
+          "type": "string"
+        },
+        "awaiting_choice": {
+          "type": "boolean"
+        },
+        "awaiting_since": {
+          "type": "string"
+        },
+        "choice": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 8
+        },
+        "chosen_at": {
+          "type": "string"
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "热榜条数",
+        "每人条数",
+        "保留天数",
+        "封面",
+        "未更新不显示封面",
+        "定时.时间"
+      ],
+      "properties": {
+        "热榜条数": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "每人条数": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "保留天数": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "封面": {
+          "type": "boolean"
+        },
+        "未更新不显示封面": {
+          "type": "boolean"
+        },
+        "定时.时间": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        }
+      }
+    },
+    "people": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "platform",
+          "name",
+          "enabled"
+        ],
+        "properties": {
+          "platform": {
+            "enum": [
+              "bilibili",
+              "rss"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "zones": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "members"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

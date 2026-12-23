@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyBrief staging diff.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "fetched_at",
+    "date",
+    "baselines",
+    "totals",
+    "hot",
+    "subjects"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "fetched_at": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "baselines": {
+      "type": "object",
+      "required": [
+        "config_sha256",
+        "store_baseline"
+      ],
+      "properties": {
+        "config_sha256": {
+          "type": "string"
+        },
+        "store_baseline": {
+          "type": "string"
+        }
+      }
+    },
+    "totals": {
+      "type": "object"
+    },
+    "hot": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "source",
+            "key",
+            "name",
+            "date",
+            "status",
+            "error",
+            "items",
+            "new_items",
+            "new_ids",
+            "changed",
+            "fingerprint"
+          ],
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "ok",
+                "error",
+                "empty"
+              ]
+            },
+            "error": {
+              "type": "string"
+            },
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new_items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "changed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "fields"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "fingerprint": {
+              "type": "string"
+            },
+            "snapshot": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "overwrite": {
+              "type": "boolean"
+            },
+            "avatar_file": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "key",
+          "name",
+          "date",
+          "status",
+          "error",
+          "items",
+          "new_items",
+          "new_ids",
+          "changed",
+          "fingerprint"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "error",
+              "empty"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "new_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "new_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "fields"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overwrite": {
+            "type": "boolean"
+          },
+          "avatar_file": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

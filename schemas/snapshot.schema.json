@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyBrief snapshot",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "source",
+    "subject",
+    "subject_name",
+    "fetched_at",
+    "fingerprint",
+    "items"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source": {
+      "enum": [
+        "douyin_hot",
+        "bilibili",
+        "rss"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subject_name": {
+      "type": "string"
+    },
+    "fetched_at": {
+      "type": "string"
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "avatar_file": {
+      "type": "string",
+      "pattern": "^covers/[^/\\\\]+$"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "source": {
+            "type": "string"
+          },
+          "native_id": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "cover_file": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyBrief staging web.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "fetched_at",
+    "date",
+    "hot",
+    "subjects",
+    "stats"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "fetched_at": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "hot": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "source",
+            "key",
+            "name",
+            "status",
+            "error",
+            "items"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "douyin_hot",
+                "bilibili",
+                "rss"
+              ]
+            },
+            "key": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "ok",
+                "error",
+                "empty"
+              ]
+            },
+            "error": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "source",
+                  "title"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "native_id": {
+                    "type": "string"
+                  },
+                  "owner_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "published_at": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "cover_file": {
+                    "type": "string"
+                  },
+                  "cover": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "avatar_url": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "key",
+          "name",
+          "status",
+          "error",
+          "items"
+        ],
+        "properties": {
+          "source": {
+            "enum": [
+              "douyin_hot",
+              "bilibili",
+              "rss"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "error",
+              "empty"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "source",
+                "title"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "source": {
+                  "type": "string"
+                },
+                "native_id": {
+                  "type": "string"
+                },
+                "owner_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "published_at": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "cover_file": {
+                  "type": "string"
+                },
+                "cover": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "avatar_url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": [
+        "subjects",
+        "ok",
+        "failed",
+        "items",
+        "partial",
+        "all_failed",
+        "empty"
+      ],
+      "properties": {
+        "subjects": {
+          "type": "integer"
+        },
+        "ok": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "integer"
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "all_failed": {
+          "type": "boolean"
+        },
+        "empty": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -57,21 +57,31 @@
 - `result/<日期>-第N期.html` — 当天第几期日报，每期一个独立文件，永久保留
 - `result/全库搜索.html` — 近 30 天全库搜索页，需要时才生成（菜单 5）
 
-每期约 400 KB：封面和头像自动压成缩略图后内联，太大就退化成文字卡，不会撑爆文件。
+每期通常几百 KB 至约 2 MB（硬上限 4 MB）：有 Pillow 时封面和头像自动压成缩略图后内联，太大就退化成文字卡，不会撑爆文件。
 
 ### 命令（可选，普通用户用不到）
 
 ```bash
-python scripts/cli.py entry              # 首次：弹菜单
-python scripts/cli.py run                # 抓取 + 生成
-python scripts/cli.py fetch --subject 123456   # 只抓某个关注
-python scripts/cli.py build              # 不联网，用已有数据重新生成
-python scripts/cli.py doctor check       # 自检
+python scripts/cli.py menu                     # 首次：弹菜单
+python scripts/cli.py run                      # 抓取 + 生成
+python scripts/cli.py web-read --subject 123456   # 只抓某个关注
+python scripts/cli.py render --latest          # 不联网，用已有数据重新生成
+python scripts/cli.py check                    # 自检
+```
+
+### 测试与发布（开发者）
+
+```bash
+python -m pip install -r requirements-dev.lock
+python -m pytest tests -q                      # 等价于 python tests/run_tests.py
+python tools/build_manifest.py                 # 更新 manifest.json
+python tools/pack.py --out ../dailybrief-8.0.0.zip --tag v8.0.0
+python tools/verify_release.py ../dailybrief-8.0.0.zip --tag v8.0.0
 ```
 
 ### 说明
 
-- 生成端需要 Python 3.8+（标准库；Pillow 可选，用于压缩图片）
+- 生成端需要 Python 3.11+，并先运行 `python -m pip install -r requirements.lock` 安装锁定依赖（v8 起使用成熟库，不再零依赖；从 v7 迁移不能在旧环境直接替换脚本）；Pillow 可选，用于压缩图片（`requirements-image.lock`）
 - 抓取用的是平台公开接口，可能因风控临时失败——失败会如实标注，不影响其他来源
 - `database/` 存 30 天快照与封面，`result/` 的日报永久保留
 - 与 `news-summary` 二选一，不要同时启用
@@ -136,22 +146,32 @@ Send the `.html` file to your phone and open it in a browser — covers show, Ch
 - `result/<date>-第N期.html` — the Nth issue of that day, one self-contained file, kept permanently
 - `result/全库搜索.html` — a 30-day full-text search page, generated on demand (menu 5)
 
-Each issue is about 400 KB: covers and avatars are resized and inlined; oversized ones fall back to text cards so the file never bloats.
+Each issue is typically a few hundred KB to about 2 MB (hard limit 4 MB): when Pillow is available, covers and avatars are resized and inlined; oversized ones fall back to text cards so the file never bloats.
 
 ### CLI (optional, not needed for regular use)
 
 ```bash
-python scripts/cli.py entry              # first run: show menu
-python scripts/cli.py run                # fetch + build
-python scripts/cli.py fetch --subject 123456   # fetch one follow
-python scripts/cli.py build              # rebuild from local data, no network
-python scripts/cli.py doctor check       # self-check
+python scripts/cli.py menu                     # first run: show menu
+python scripts/cli.py run                      # retrieve + render
+python scripts/cli.py web-read --subject 123456   # one follow only
+python scripts/cli.py render --latest          # re-render from local data, no network
+python scripts/cli.py check                    # self-check
+```
+
+### Tests & release (developers)
+
+```bash
+python -m pip install -r requirements-dev.lock
+python -m pytest tests -q                      # same as python tests/run_tests.py
+python tools/build_manifest.py                 # refresh manifest.json
+python tools/pack.py --out ../dailybrief-8.0.0.zip --tag v8.0.0
+python tools/verify_release.py ../dailybrief-8.0.0.zip --tag v8.0.0
 ```
 
 ### Notes
 
-- Requires Python 3.8+ (standard library; Pillow optional for image compaction)
-- Fetching uses public endpoints and may occasionally fail under rate limiting — failures are reported honestly per source
+- Requires Python 3.11+ and the locked dependencies (`python -m pip install -r requirements.lock`); v8 uses mature libraries instead of the standard library alone, so don't swap scripts into an existing v7 environment. Pillow is optional for image compaction (`requirements-image.lock`)
+- Retrieval uses public platform endpoints and may occasionally fail under rate limiting — failures are reported honestly per source
 - `database/` keeps 30 days of snapshots and covers; `result/` issues are kept permanently
 - Use either DailyBrief or news-summary, not both
 - MIT License · by StarGlance · full command reference in [references/manual.md](references/manual.md) · changes in [CHANGELOG.md](CHANGELOG.md)

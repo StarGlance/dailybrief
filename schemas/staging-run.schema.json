@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DailyBrief staging meta.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "run_id",
+    "created_at",
+    "fetched_at",
+    "date",
+    "mode",
+    "gate_epoch",
+    "expires_at",
+    "selection_mode",
+    "subjects",
+    "include_hot",
+    "retention_days",
+    "people_cursor",
+    "next_cursor",
+    "advance_people_cursor",
+    "config_sha256",
+    "store_baseline"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}-[0-9]{6}-[0-9a-f]{8,}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fetched_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "gate_epoch": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "mode": {
+      "enum": [
+        "full",
+        "subject"
+      ]
+    },
+    "selection_mode": {
+      "enum": [
+        "full",
+        "subject"
+      ]
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "include_hot": {
+      "type": "boolean"
+    },
+    "retention_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650
+    },
+    "people_cursor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_cursor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "advance_people_cursor": {
+      "type": "boolean"
+    },
+    "config_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "store_baseline": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "tool_version": {
+      "type": "string"
+    }
+  }
+}
